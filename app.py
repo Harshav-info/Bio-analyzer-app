@@ -788,7 +788,7 @@ def page_ai():
                                 "Content-Type": "application/json",
                             },
                             json={
-                                "model": "llama-3.3-70b-versatile",
+                                "model": "openai/gpt-oss-120b",
                                 "max_tokens": 1000,
                                 "temperature": 0.7,
                                 "messages": [{"role": "system", "content": sys_msg}] + st.session_state.chat,
