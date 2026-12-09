@@ -757,32 +757,54 @@ def page_ai():
     st.header("🤖 HelixBot")
     st.caption("Powered by Groq · Llama 3.3 70B")
     if "chat" not in st.session_state:
-        st.session_state.chat = [{"role": "assistant", "content":
-                                  "Hi! I'm HelixBot 🧬 — your AI bioinformatics assistant. Ask me anything!"}]
+        st.session_state.chat = [
+            {
+                "role": "assistant",
+                "content": "Hi! I'm HelixBot 🧬 — your AI bioinformatics assistant. Ask me anything!",
+            }
+        ]
     for m in st.session_state.chat:
         with st.chat_message(m["role"]):
             st.write(m["content"])
+
     prompt = st.chat_input("Ask about your results…")
     if prompt:
         st.session_state.chat.append({"role": "user", "content": prompt})
         with st.chat_message("user"):
             st.write(prompt)
-        key = get_groq_key()
+
+        key = get_groq_key().strip()
         with st.chat_message("assistant"):
             if not key:
                 reply = "AI assistant is not configured. Set GROQ_API_KEY in .streamlit/secrets.toml or as an environment variable."
             else:
                 try:
+                    sys_msg = globals().get("SYS_PROMPT", "You are HelixBot, a helpful bioinformatics assistant.")
                     with st.spinner("Thinking…"):
                         r = requests.post(
                             "https://api.groq.com/openai/v1/chat/completions",
-                            headers={"Authorization": f"Bearer {key}"},
-                            json={"model": "llama-3.3-70b-versatile", "max_tokens": 1000, "temperature": 0.7,
-                                  "messages": [{"role": "system", "content": SYS_PROMPT}] + st.session_state.chat},
-                            timeout=60)
-                        reply = r.json().get("choices", [{}])[0].get("message", {}).get("content", "Sorry, no response.")
-                except Exception:
-                    reply = "Network error."
+                            headers={
+                                "Authorization": f"Bearer {key}",
+                                "Content-Type": "application/json",
+                            },
+                            json={
+                                "model": "llama-3.3-70b-versatile",
+                                "max_tokens": 1000,
+                                "temperature": 0.7,
+                                "messages": [{"role": "system", "content": sys_msg}] + st.session_state.chat,
+                            },
+                            timeout=60,
+                        )
+                    data = r.json()
+                    if "choices" in data and data["choices"]:
+                        reply = data["choices"][0].get("message", {}).get("content", "Sorry, no response.")
+                    elif "error" in data:
+                        err_msg = data["error"].get("message", str(data["error"]))
+                        reply = f"Groq API error ({r.status_code}): {err_msg}"
+                    else:
+                        reply = f"Unexpected response ({r.status_code}): {data}"
+                except Exception as e:
+                    reply = f"Network error: {e}"
             st.write(reply)
         st.session_state.chat.append({"role": "assistant", "content": reply})
 
