@@ -5551,7 +5551,7 @@
       "tool_or_feature": "Motif Finder",
       "description": "Motif Finder preset chip populates custom pattern and Clear resets both fields and results",
       "preconditions": "Authenticated QA session on Motif Finder tab",
-      "steps": "1. Click motif-preset-tata-box. 2. Search AAATATAAGGG. 3. Click motif-clear-button.",
+      "steps": "1. Click motif-preset-tata-box. 2. Search AAATATAAAGGG. 3. Click motif-clear-button.",
       "expected_result": "Pattern populates TATAAA, search finds TATA Box + Custom Pattern, Clear resets both inputs and hides motif-result",
       "assertion_method": "Input value assertions and motif-result visibility check",
       "failure_condition": "Preset fails to populate pattern or Clear leaves stale state",

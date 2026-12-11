@@ -263,7 +263,7 @@ def test_ba_7g_form_010_motif_finder_preset_populates_pattern_and_clear_resets_a
     mf.click_testid(MotifFinderPage.preset_chip_id("TATA Box"))
     assert (mf.get_attribute_testid(MotifFinderPage.PATTERN_INPUT, "value") or "") == "TATAAA"
 
-    mf.clear_and_type_testid(MotifFinderPage.SEQUENCE_INPUT, "AAATATAAGGG")
+    mf.clear_and_type_testid(MotifFinderPage.SEQUENCE_INPUT, "AAATATAAAGGG")
     mf.click_testid(MotifFinderPage.SEARCH_BUTTON)
     res = mf.get_text_testid(MotifFinderPage.RESULT)
     assert "TATA Box" in res and "Custom Pattern" in res
