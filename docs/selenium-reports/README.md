@@ -9,7 +9,7 @@ GitHub Actions workflow artifacts expire after **30 days**. Archiving combined M
 <!-- QUICK_LINKS_START -->
 - **Latest Verified Summary:** [`latest-summary.md`](./latest-summary.md)
 - **Machine-Readable Run Index:** [`index.json`](./index.json)
-- **Latest Archived Run (`2026-12-11_run-13`):** [`history/2026-12-11_run-13/summary.md`](./history/2026-12-11_run-13/summary.md)
+- **Latest Archived Run (`2026-12-11_run-14`):** [`history/2026-12-11_run-14/summary.md`](./history/2026-12-11_run-14/summary.md)
 <!-- QUICK_LINKS_END -->
 
 ## Execution History
@@ -17,6 +17,7 @@ GitHub Actions workflow artifacts expire after **30 days**. Archiving combined M
 <!-- HISTORY_TABLE_START -->
 | Date (UTC) | Run | Commit | Completeness | Executed | Passed (Clean) | Flaky | Failed | Flaky Rate | Summary | Reports |
 | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :--- |
+| 2026-12-11 | [#14 (`48835582775`)](https://github.com/Harshav-info/Bio-analyzer-app/actions/runs/48835582775) | `514673b` | `COMPLETE` | 93 | 92 (98.92%) | 0 | 1 | `0.0%` (`MEASURED`) | [`summary.md`](./history/2026-12-11_run-14/summary.md) | [Auth HTML](./history/2026-12-11_run-14/authenticated/report.html) · [No-Auth HTML](./history/2026-12-11_run-14/unauthenticated/report.html) · [JSON](./history/2026-12-11_run-14/metrics.json) |
 | 2026-12-11 | [#13 (`48832152755`)](https://github.com/Harshav-info/Bio-analyzer-app/actions/runs/48832152755) | `168a03f` | `COMPLETE` | 72 | 72 (100.0%) | 0 | 0 | `0.0%` (`MEASURED`) | [`summary.md`](./history/2026-12-11_run-13/summary.md) | [Auth HTML](./history/2026-12-11_run-13/authenticated/report.html) · [No-Auth HTML](./history/2026-12-11_run-13/unauthenticated/report.html) · [JSON](./history/2026-12-11_run-13/metrics.json) |
 | 2026-12-11 | [#12 (`48828784670`)](https://github.com/Harshav-info/Bio-analyzer-app/actions/runs/48828784670) | `ff66ff9` | `COMPLETE` | 46 | 46 (100.0%) | 0 | 0 | `0.0%` (`MEASURED`) | [`summary.md`](./history/2026-12-11_run-12/summary.md) | [Auth HTML](./history/2026-12-11_run-12/authenticated/report.html) · [No-Auth HTML](./history/2026-12-11_run-12/unauthenticated/report.html) · [JSON](./history/2026-12-11_run-12/metrics.json) |
 | 2026-12-11 | [#11 (`48826880464`)](https://github.com/Harshav-info/Bio-analyzer-app/actions/runs/48826880464) | `13ee223` | `COMPLETE` | 46 | 45 (97.83%) | 0 | 1 | `0.0%` (`MEASURED`) | [`summary.md`](./history/2026-12-11_run-11/summary.md) | [Auth HTML](./history/2026-12-11_run-11/authenticated/report.html) · [No-Auth HTML](./history/2026-12-11_run-11/unauthenticated/report.html) · [JSON](./history/2026-12-11_run-11/metrics.json) |

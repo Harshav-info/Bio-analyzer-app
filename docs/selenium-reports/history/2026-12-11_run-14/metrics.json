@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0.0",
+  "run_key": "2026-12-11_run-14",
+  "date_utc": "2026-12-11",
+  "generated_at_utc": "2026-12-11T17:30:34Z",
+  "run_number": 14,
+  "run_id": "48835582775",
+  "run_attempt": 1,
+  "run_url": "https://github.com/Harshav-info/Bio-analyzer-app/actions/runs/48835582775",
+  "commit_sha": "514673b287f35c7e4757abd89fd968ae375ea1be",
+  "branch": "feat/selenium-e2e-framework",
+  "deployment_url": "https://harshav-info.github.io/Bio-analyzer-app/",
+  "completeness": "COMPLETE",
+  "suites": {
+    "authenticated": {
+      "present": true,
+      "job_status": "failure",
+      "scheduled": 82,
+      "passed": 81,
+      "passed_full": 78,
+      "passed_partial": 3,
+      "flaky": 0,
+      "failed_app": 1,
+      "failed_infra": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "retries_enabled": true,
+      "flaky_measurement_status": "MEASURED",
+      "flaky_rate_pct": 0.0,
+      "gate_verdict": "APPROVED"
+    },
+    "unauthenticated": {
+      "present": true,
+      "job_status": "success",
+      "scheduled": 11,
+      "passed": 11,
+      "passed_full": 11,
+      "passed_partial": 0,
+      "flaky": 0,
+      "failed_app": 0,
+      "failed_infra": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "retries_enabled": true,
+      "flaky_measurement_status": "MEASURED",
+      "flaky_rate_pct": 0.0,
+      "gate_verdict": "APPROVED"
+    }
+  },
+  "metrics": {
+    "total_live": 93,
+    "executed": 93,
+    "passed": 92,
+    "passed_full": 89,
+    "passed_partial": 3,
+    "flaky": 0,
+    "failed_app": 1,
+    "failed_infra": 0,
+    "skipped": 0,
+    "blocked": 0,
+    "overall_pass_pct": 98.92,
+    "critical_total": 8,
+    "critical_nonpass": 0,
+    "critical_fail_pct": 0.0,
+    "duration_seconds": 296.31,
+    "flaky_measurement_status": "MEASURED",
+    "flaky_rate_pct": 0.0,
+    "gate_verdict": "APPROVED"
+  },
+  "flaky_cases": [],
+  "failed_cases": [
+    {
+      "case_id": "BA-7G-FORM-010",
+      "module": "Motif Finder",
+      "severity": "High",
+      "outcome": "failed_app",
+      "attempts": 2,
+      "failure_reason": "e2e/tests/test_forms_errors_and_crud.py:269: in test_ba_7g_form_010_motif_finder_preset_populates_pattern_and_clear_resets_all\n    assert \"TATA Box\" in res and \"Custom Pattern\" in res\nE   AssertionError: assert ('TATA Box' in 'Search Result"
+    }
+  ]
+}
