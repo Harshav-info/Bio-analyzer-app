@@ -1,59 +1,46 @@
-# BioAnalyzer — Master QA Reporting Guide
+# BioAnalyzer — Honest 421-Case Master QA Reporting Guide
 
-This guide documents the synchronized HTML and Excel QA reporting deliverables for the BioAnalyzer 470-case verification program.
-
----
-
-## 1. Deliverables
-
-| File | Purpose | Audience |
-| --- | --- | --- |
-| [`qa-dashboard.html`](./qa-dashboard.html) | Self-contained, responsive HTML dashboard with KPI cards, 14-category pass rates, 3-tier execution breakdown, interactive search/filters, CSV export, and CI history | Engineering, QA leads, and stakeholders (opens directly in any browser, offline or online) |
-| [`BioAnalyzer_QA_Master.xlsx`](./BioAnalyzer_QA_Master.xlsx) | Editable, formula-driven Excel Master Workbook with 5 structured worksheets (`Executive Summary`, `Master Test Register`, `Execution History`, `Future Appium Tests`, `Status Definitions`) | QA engineers, audit reviewers, and future mobile test authors |
-| [`QA-REPORT-GUIDE.md`](./QA-REPORT-GUIDE.md) | Usage, synchronization, and maintenance documentation | Contributors and release engineers |
+This guide documents the synchronized HTML and Excel QA reporting deliverables for the BioAnalyzer verification program.
 
 ---
 
-## 2. Verified Run #23 Baseline (`48862398448`)
+## 1. Official Reporting Scope (421 In-Scope + 91 Separate Domain = 512 Total)
+
+- **Official QA Report Scope:** **421 genuine semantically classified test cases** across the 14 original QA categories (**zero cross-mapping**, **zero quota-fill loops**, **zero dropped functional cases**).
+- **Planning Target Transparency:** The original 470-case quotas are retained as planning targets (`421 / 470 = 89.6%` net). The report explicitly shows all **9 category shortfalls (`-63` gross)** and **3 category overages (`+14`)**, and **never claims that 421 cases satisfy the original 470 quotas**.
+- **Separate Out-of-Scope Domain Tests (`91`):**
+  - `Scientific Correctness`: **75** (`75` Offline Executable `PASS` in CI Run #23)
+  - `Backend Scientific`: **16** (`16` Environment-Blocked `BLOCKED` — OpenMM / AutoDock Vina compute)
+  - Disclosed separately in `Execution Metrics` (Excel) and the Supplementary Domain Register (HTML); excluded from the official `421` totals.
+- **Framework Self-Checks (`73`):** Offline pytest checks (`pytest -m framework`) validating the Selenium framework, URL guards, and report generators are tracked separately outside the `512`-record inventory.
+
+---
+
+## 2. Verified Run #23 Execution Reconciliation (`48862398448`)
 
 - **Branch / Commit:** `feat/selenium-e2e-framework` @ `df17f5253fc07561382e04d0ae99d5417900d8f5`
 - **Deployment URL:** https://harshav-info.github.io/Bio-analyzer-app/
 - **Execution Timestamp (UTC):** `2026-12-11T19:59:11Z`
-- **Archive Commit:** `2da2f2d396fd717d39664e4c226d7bc389bd7f94`
 
-### Mutually Exclusive 470-Case Breakdown
-
-| Classification | Count | CI Run #23 Status |
-| --- | ---: | --- |
-| **Live Selenium (`LIVE_EXECUTABLE`)** | **135** | **135/135 PASSED** (`132 PASS` + `3 PARTIAL`: `BA-DK-019`, `BA-FA-009`, `BA-SEC-006`; `0` failed, `0` flaky) |
-| **Offline Executable (`OFFLINE_ONLY`)** | **280** | **280/280 PASSED** via `npm run test:frontend` (`18/18` Node.js suites) |
-| **Environment-Blocked (`BLOCKED_ENVIRONMENT`)** | **55** | **NOT EXECUTED** (staging-write, physical Android/iOS, cross-browser, or manual QA) |
-| **Total In-Quota Valid Unique** | **470** | **415 executed & passed in CI** + **55 environment-blocked** |
-
-> **Important Accounting Notes:**
-> - **73 pytest framework self-checks** (`pytest -m framework`) validate the Selenium runner, URL guards, Excel/HTML/JSON report generators, and archival pipeline. They are tracked separately and are **not** counted toward the 470 inventory cases.
-> - **42 domain-excess offline records** exist in `docs/phase7/test-inventory.json` (`512` total records) and are excluded from the 470 quota so no category exceeds its original Phase 7 cap.
-> - **No invented durations:** Live Selenium durations come directly from archived Run #23 `Automation_Test_Report.xlsx`. Per-case Node.js durations are marked `NOT RECORDED`; unexecuted environment-blocked cases are marked `N/A`.
+| Scope / Execution Type | Total | PASS | PARTIAL | FAIL | BLOCKED | NOT EXECUTED | Notes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| **Live Selenium (In-Scope)** | 135 | 132 | 3 | 0 | 0 | 0 | `11` no-auth + `124` auth; `3` documented partial (`BA-DK-019`, `BA-FA-009`, `BA-SEC-006`) |
+| **Offline Executable (In-Scope)** | 244 | 244 | 0 | 0 | 0 | 0 | Validated in CI Run #23 via `npm run test:frontend` (`18/18` suites) |
+| **Environment-Blocked (In-Scope)** | 41 | 0 | 0 | 0 | 41 | 0 | Staging-write, mobile device, cross-browser, or manual QA |
+| **Unscheduled Live Script (`BA-AUTH-011`)** | 1 | 0 | 0 | 0 | 0 | 1 | `scripts/check-supabase.mjs` (`npm run test:supabase`) was not invoked in CI Run #23 |
+| **Official In-Scope Total** | **421** | **376** | **3** | **0** | **41** | **1** | **Executed: 379 · Strict Pass Rate (`PASS/Executed`): 99.2%** |
+| *Separate Domain Tests (`Scientific + Backend`)* | *91* | *75* | *0* | *0* | *16* | *0* | *Excluded from official 421 totals (`421 + 91 = 512` canonical inventory)* |
 
 ---
 
-## 3. Workbook Structure (`BioAnalyzer_QA_Master.xlsx`)
+## 3. Deliverables & Exact 6-Worksheet Excel Structure
 
-1. **`Executive Summary`**: Formula-driven (`COUNTIF`/`COUNTIFS`) breakdown by execution type and across all 14 categories, automatically updating whenever statuses change in `Master Test Register`.
-2. **`Master Test Register`**: All **470** valid unique in-quota cases in an Excel Table (`MasterTestRegister`) with frozen headers, AutoFilters, and dropdown validations for `Priority`, `Execution Type`, and `Status`.
-3. **`Execution History`**: Append-only chronological record of archived CI runs (`Run #4` through `Run #23`). Never overwrite past rows when adding a new run.
-4. **`Future Appium Tests`**: Editable, expandable Excel Table (`FutureAppiumTests`) for future Android/iOS mobile automation. Includes dropdown validations (`Platform`, `Priority`, `Automation Tool`, `Status`) and `COUNTA`/`COUNTIFS` counters that ignore empty template rows and never alter the 470 baseline.
-5. **`Status Definitions`**: Authoritative definitions for `PASS`, `PARTIAL`, `FAIL`, `BLOCKED`, `NOT EXECUTED`, execution classifications, and reporting conventions.
-
----
-
-## 4. Keeping Deliverables Synchronized & Adding Future Tests
-
-- **Single Canonical Source:** Both `qa-dashboard.html` and `BioAnalyzer_QA_Master.xlsx` are generated from the same canonical pipeline combining `docs/phase7/test-inventory.json`, archived `index.json`, and the latest archived CI run's `Automation_Test_Report.xlsx` + `metrics.json`.
-- **Adding Future Selenium or Offline Tests:**
-  1. Add the test implementation and register its unique `test_id` in `docs/phase7/test-inventory.json`.
-  2. Run CI so the new run is archived to `docs/selenium-reports/history/<date>_run-<N>/` and appended to `docs/selenium-reports/index.json`.
-  3. Refresh `BioAnalyzer_QA_Master.xlsx` and `qa-dashboard.html` from the canonical data source — existing rows in `Execution History` are always preserved.
-- **Adding Future Appium Mobile Tests:**
-  1. Enter new Android/iOS test cases directly into the `Future Appium Tests` worksheet (table `FutureAppiumTests`) using a dedicated mobile ID prefix (e.g., `BA-APPIUM-001`).
-  2. Do **not** modify or replace the 470 records in `Master Test Register` unless explicitly retiring/promoting an environment-blocked mobile case in `docs/phase7/test-inventory.json`.
+1. [`qa-dashboard.html`](./qa-dashboard.html) — Self-contained interactive dashboard displaying the 421 official scope, 14-category planning quota variance table, separate status views (`All`, `Executed`, `Passed`, `Partial`, `Failed`, `Blocked`, `Not Executed`), live search/filters, CSV export, supplementary 91-case domain register, and archived CI history.
+2. [`BioAnalyzer_QA_Master.xlsx`](./BioAnalyzer_QA_Master.xlsx) — Contains **exactly six worksheets**:
+   - **`Executed Test Cases`**: All **421** official in-scope cases (`Test ID`, `Module`, `Test Name`, `Status`, `Execution Time`, `Priority`, plus supporting diagnostic columns).
+   - **`Passed Tests`**: All **376** verified in-scope `PASS` cases.
+   - **`Failed Test Cases`**: Explicitly reports **0 confirmed FAIL** cases in Run #23.
+   - **`Skipped Tests`**: All **42** unexecuted in-scope cases (`41 BLOCKED` + `1 NOT EXECUTED` `BA-AUTH-011`) with explicit reasons.
+   - **`Execution Metrics`**: Formula-driven Execution Type breakdown, 14-category summary table with Planning Quota & Variance (`Shortfall / Overage`), supplementary 91-case domain disclosure, and append-only archived CI history (`Run #4` → `Run #23`).
+   - **`Defect Summary`**: Explicitly reports **zero confirmed failures / defects** in Run #23.
+3. [`QA-REPORT-GUIDE.md`](./QA-REPORT-GUIDE.md) — This reference guide.
