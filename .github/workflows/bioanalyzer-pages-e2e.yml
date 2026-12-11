@@ -175,7 +175,7 @@ jobs:
           E2E_HEADLESS: "true"
           E2E_GENERATE_REPORTS: "true"
         run: >
-          python -m pytest -c e2e/pytest.ini
+          python -m pytest -c e2e/pytest.ini e2e
           -m "live_prod_readonly and no_auth"
           --bioanalyzer-report
           --bioanalyzer-report-dir "${{ env.E2E_REPORTS_DIR }}"
@@ -252,7 +252,7 @@ jobs:
           QA_EMAIL: ${{ secrets.QA_EMAIL }}
           QA_PASSWORD: ${{ secrets.QA_PASSWORD }}
         run: >
-          python -m pytest -c e2e/pytest.ini
+          python -m pytest -c e2e/pytest.ini e2e
           -m "live_prod_readonly and requires_qa_auth"
           --bioanalyzer-report
           --bioanalyzer-report-dir "${{ env.E2E_REPORTS_DIR }}"
