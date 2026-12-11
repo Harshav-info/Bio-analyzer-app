@@ -5895,7 +5895,7 @@
       "description": "ORF Finder displays header disclosure and Export CSV CTA after finding an ORF",
       "preconditions": "Authenticated QA session on ORF Finder tab",
       "steps": "1. Open ORF Finder. 2. Search ATGGCTTGGTAA. 3. Verify orf-result and orf-export-button.",
-      "expected_result": "Header shows ORF Finder, result shows MAW, and orf-export-button is visible",
+      "expected_result": "Header shows Open Reading Frame Finder and ORF FINDER · 6-FRAME, result shows MAW, and orf-export-button is visible",
       "assertion_method": "Header text, orf-result text, and export CTA visibility",
       "failure_condition": "Missing ORF header or export button",
       "severity": "Low",

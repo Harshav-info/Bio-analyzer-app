@@ -196,7 +196,8 @@ def test_ba_7g_ui_007_orf_finder_header_disclosure_and_export_cta(
     orf = ORFFinderPage(driver, timeout=test_config.explicit_wait_seconds)
 
     page_text = driver.execute_script("return document.body.innerText || '';")
-    assert "ORF Finder" in page_text
+    assert "Open Reading Frame Finder" in page_text
+    assert "ORF FINDER · 6-FRAME" in page_text
 
     res = orf.find_orfs("ATGGCTTGGTAA")
     assert "MAW" in res
