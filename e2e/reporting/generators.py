@@ -1,0 +1,441 @@
+"""Report generators: canonical JSON -> HTML, Excel (.xlsx), and Markdown summary."""
+
+from __future__ import annotations
+
+import html
+import json
+from pathlib import Path
+from typing import Any, Iterable
+
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+
+from e2e.framework.logging_utils import redact_secrets
+
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def sanitize_excel_cell(value: Any, secrets: Iterable[str] = ()) -> Any:
+    """Redact secrets and neutralize Excel formula injection on string cells."""
+    if value is None or isinstance(value, (int, float, bool)):
+        return value
+    text = redact_secrets(str(value), secrets)
+    if text and text[0] in _FORMULA_PREFIXES:
+        return "'" + text
+    return text
+
+
+def write_json_report(
+    report_data: dict[str, Any],
+    output_path: Path,
+    secrets: Iterable[str] = (),
+) -> Path:
+    """Write canonical machine-readable results.json with secret redaction."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    serialized = json.dumps(report_data, indent=2, ensure_ascii=False)
+    output_path.write_text(redact_secrets(serialized, secrets), encoding="utf-8")
+    return output_path
+
+
+def _esc(value: Any, secrets: Iterable[str] = ()) -> str:
+    if value is None:
+        return ""
+    return html.escape(redact_secrets(str(value), secrets), quote=True)
+
+
+def _status_badge_class(display_status: str) -> str:
+    mapping = {
+        "PASS": "badge-pass",
+        "PARTIAL": "badge-partial",
+        "FAILED_APP": "badge-fail",
+        "FAILED_INFRA": "badge-infra",
+        "BLOCKED": "badge-blocked",
+        "BLOCKED_UNCOLLECTED": "badge-blocked",
+        "SKIPPED": "badge-skip",
+        "FLAKY": "badge-partial",
+    }
+    return mapping.get(display_status, "badge-skip")
+
+
+def write_html_report(
+    report_data: dict[str, Any],
+    output_path: Path,
+    secrets: Iterable[str] = (),
+) -> Path:
+    """Render a self-contained, XSS-safe HTML report directly from canonical JSON."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    meta = report_data["run_metadata"]
+    summary = report_data["summary"]
+    recon = report_data["reconciliation"]
+    results = report_data["results"]
+    limitations = report_data.get("documented_limitations", [])
+
+    flaky_display = (
+        f"{summary['flaky_rate_pct']}%"
+        if summary["flaky_rate_pct"] is not None
+        else summary["flaky_measurement_status"]
+    )
+
+    notes_html = "".join(
+        f"<li>{_esc(n, secrets)}</li>" for n in summary.get("gate_notes", [])
+    )
+    zt_html = "".join(
+        f"<li><strong>{_esc(v['case_id'], secrets)}</strong> ({_esc(v['rule'], secrets)}): "
+        f"{_esc(v['detail'], secrets)}</li>"
+        for v in summary.get("zero_tolerance_violations", [])
+    )
+
+    rows_html: list[str] = []
+    for r in results:
+        art = r.get("artifacts") or {}
+        links: list[str] = []
+        if art.get("screenshot"):
+            p = _esc(art["screenshot"], secrets)
+            links.append(f'<a href="{p}">Screenshot</a>')
+        if art.get("console_log"):
+            p = _esc(art["console_log"], secrets)
+            links.append(f'<a href="{p}">Console Log</a>')
+        art_cell = " · ".join(links) if links else "—"
+        badge_cls = _status_badge_class(r["display_status"])
+        rows_html.append(
+            "<tr>"
+            f"<td><code>{_esc(r['case_id'], secrets)}</code></td>"
+            f"<td>{_esc(r['severity'], secrets)}</td>"
+            f"<td>{_esc(r['tool_or_feature'], secrets)}</td>"
+            f'<td><span class="badge {badge_cls}">{_esc(r["display_status"], secrets)}</span></td>'
+            f"<td>{_esc(r['execution_outcome'], secrets)}</td>"
+            f"<td>{_esc(r['coverage_scope'], secrets)}</td>"
+            f"<td>{_esc(r['duration_seconds'], secrets)}s</td>"
+            f"<td>{_esc(r.get('failure_reason') or '—', secrets)}</td>"
+            f"<td>{_esc(r.get('documented_limitation') or '—', secrets)}</td>"
+            f"<td>{art_cell}</td>"
+            "</tr>"
+        )
+
+    lim_rows = "".join(
+        "<tr>"
+        f"<td><code>{_esc(item['case_id'], secrets)}</code></td>"
+        f"<td>{_esc(item['severity'], secrets)}</td>"
+        f"<td>{_esc(item['tool_or_feature'], secrets)}</td>"
+        f"<td>{_esc(item['limitation'], secrets)}</td>"
+        "</tr>"
+        for item in limitations
+    )
+
+    doc = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>BioAnalyzer Selenium E2E Report</title>
+<style>
+  body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:#020b12; color:#e2f1f8; margin:0; padding:24px; }}
+  h1, h2 {{ color:#00e5ff; margin-top:24px; }}
+  .meta {{ color:#89a7b8; font-size:13px; margin-bottom:16px; }}
+  .cards {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin:16px 0; }}
+  .card {{ background:#061826; border:1px solid #123247; border-radius:10px; padding:14px; }}
+  .card .label {{ font-size:11px; color:#89a7b8; text-transform:uppercase; letter-spacing:1px; }}
+  .card .value {{ font-size:22px; font-weight:700; margin-top:6px; }}
+  table {{ width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }}
+  th, td {{ border:1px solid #123247; padding:8px 10px; text-align:left; vertical-align:top; }}
+  th {{ background:#082032; color:#00e5ff; position:sticky; top:0; }}
+  tr:nth-child(even) {{ background:#04131f; }}
+  a {{ color:#4fd1ff; }}
+  .badge {{ display:inline-block; padding:2px 8px; border-radius:999px; font-weight:700; font-size:11px; }}
+  .badge-pass {{ background:#0d3b2e; color:#4ade80; border:1px solid #22c55e; }}
+  .badge-partial {{ background:#3b2e0d; color:#facc15; border:1px solid #eab308; }}
+  .badge-fail {{ background:#3f1018; color:#f87171; border:1px solid #ef4444; }}
+  .badge-infra {{ background:#3b1f0d; color:#fb923c; border:1px solid #f97316; }}
+  .badge-blocked {{ background:#2e163b; color:#c084fc; border:1px solid #a855f7; }}
+  .badge-skip {{ background:#1e293b; color:#94a3b8; border:1px solid #64748b; }}
+  .notice {{ background:#082032; border-left:4px solid #facc15; padding:10px 14px; margin:12px 0; }}
+  .zt {{ background:#3f1018; border-left:4px solid #ef4444; padding:10px 14px; margin:12px 0; }}
+</style>
+</head>
+<body>
+  <h1>BioAnalyzer — Selenium E2E Test Report</h1>
+  <div class="meta">
+    Generated: {_esc(meta['generated_at_utc'], secrets)} · Mode: {_esc(meta['execution_mode'], secrets)} ·
+    Host: {_esc(meta['target_host'], secrets)} · Python {_esc(meta['python_version'], secrets)} ·
+    Selenium {_esc(meta['selenium_version'], secrets)} · Pytest {_esc(meta['pytest_version'], secrets)}
+  </div>
+
+  <div class="cards">
+    <div class="card"><div class="label">Gate Verdict</div><div class="value">{_esc(summary['gate_verdict'], secrets)}</div></div>
+    <div class="card"><div class="label">Scheduled (N)</div><div class="value">{_esc(summary['n_scheduled'], secrets)}</div></div>
+    <div class="card"><div class="label">Overall Pass%</div><div class="value">{_esc(summary['overall_pass_pct'], secrets)}%</div></div>
+    <div class="card"><div class="label">Passed (Full / Partial)</div><div class="value">{_esc(summary['passed_full'], secrets)} / {_esc(summary['passed_partial_coverage'], secrets)}</div></div>
+    <div class="card"><div class="label">Critical Fail%</div><div class="value">{_esc(summary['critical_fail_pct'], secrets)}% ({_esc(summary['critical_nonpass'], secrets)}/{_esc(summary['critical_total'], secrets)})</div></div>
+    <div class="card"><div class="label">Flaky Rate</div><div class="value">{_esc(flaky_display, secrets)}</div></div>
+  </div>
+
+  {f'<div class="zt"><strong>Zero-Tolerance Violations</strong><ul>{zt_html}</ul></div>' if zt_html else ''}
+  {f'<div class="notice"><strong>Gate Notes</strong><ul>{notes_html}</ul></div>' if notes_html else ''}
+
+  <h2>Inventory Reconciliation</h2>
+  <p class="meta">
+    Inventory Target: {_esc(recon['inventory_target_total'], secrets)} ·
+    Scheduled: {_esc(recon['scheduled'], secrets)} ·
+    Collected: {_esc(recon['collected'], secrets)} ·
+    Executed: {_esc(recon['executed'], secrets)} ·
+    Deselected: {_esc(recon['deselected'], secrets)} ·
+    Missing/Uncollected: {_esc(len(recon['missing_or_uncollected']), secrets)}
+  </p>
+
+  <h2>Test Case Results</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Case ID</th><th>Severity</th><th>Tool / Feature</th><th>Display Status</th>
+        <th>Outcome</th><th>Coverage</th><th>Duration</th><th>Failure Reason</th>
+        <th>Documented Limitation</th><th>Evidence</th>
+      </tr>
+    </thead>
+    <tbody>
+      {''.join(rows_html)}
+    </tbody>
+  </table>
+
+  <h2>Documented Partial-Coverage Limitations</h2>
+  <table>
+    <thead><tr><th>Case ID</th><th>Severity</th><th>Tool / Feature</th><th>Limitation</th></tr></thead>
+    <tbody>{lim_rows}</tbody>
+  </table>
+</body>
+</html>
+"""
+    output_path.write_text(doc, encoding="utf-8")
+    return output_path
+
+
+def write_excel_report(
+    report_data: dict[str, Any],
+    output_path: Path,
+    secrets: Iterable[str] = (),
+) -> Path:
+    """Generate 4-sheet Excel (.xlsx) workbook from canonical JSON with formula sanitization."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    wb = Workbook()
+
+    header_fill = PatternFill(start_color="082032", end_color="082032", fill_type="solid")
+    header_font = Font(color="FFFFFF", bold=True)
+    status_fills = {
+        "PASS": PatternFill(start_color="D1FAE5", end_color="D1FAE5", fill_type="solid"),
+        "PARTIAL": PatternFill(start_color="FEF3C7", end_color="FEF3C7", fill_type="solid"),
+        "FAILED_APP": PatternFill(start_color="FEE2E2", end_color="FEE2E2", fill_type="solid"),
+        "FAILED_INFRA": PatternFill(start_color="FFEDD5", end_color="FFEDD5", fill_type="solid"),
+        "BLOCKED": PatternFill(start_color="F3E8FF", end_color="F3E8FF", fill_type="solid"),
+        "BLOCKED_UNCOLLECTED": PatternFill(start_color="F3E8FF", end_color="F3E8FF", fill_type="solid"),
+        "SKIPPED": PatternFill(start_color="E2E8F0", end_color="E2E8F0", fill_type="solid"),
+    }
+
+    def _style_header(ws, cols: list[str]) -> None:
+        ws.append([sanitize_excel_cell(c, secrets) for c in cols])
+        for cell in ws[1]:
+            cell.fill = header_fill
+            cell.font = header_font
+            cell.alignment = Alignment(vertical="center", wrap_text=True)
+        ws.freeze_panes = "A2"
+
+    # Sheet 1: Executive Summary
+    ws_sum = wb.active
+    ws_sum.title = "Executive Summary"
+    _style_header(ws_sum, ["Metric", "Value"])
+    meta = report_data["run_metadata"]
+    summary = report_data["summary"]
+    recon = report_data["reconciliation"]
+    flaky_val = (
+        f"{summary['flaky_rate_pct']}%"
+        if summary["flaky_rate_pct"] is not None
+        else summary["flaky_measurement_status"]
+    )
+    summary_rows = [
+        ("Gate Verdict", summary["gate_verdict"]),
+        ("Generated At (UTC)", meta["generated_at_utc"]),
+        ("Execution Mode", meta["execution_mode"]),
+        ("Target Host", meta["target_host"]),
+        ("Inventory Target Total", recon["inventory_target_total"]),
+        ("Scheduled (N_scheduled)", summary["n_scheduled"]),
+        ("Collected", recon["collected"]),
+        ("Executed", recon["executed"]),
+        ("Deselected", recon["deselected"]),
+        ("Missing / Uncollected", len(recon["missing_or_uncollected"])),
+        ("Passed (Total)", summary["passed"]),
+        ("Passed (Full Coverage)", summary["passed_full"]),
+        ("Passed (Partial Coverage)", summary["passed_partial_coverage"]),
+        ("Failed (App)", summary["failed_app"]),
+        ("Failed (Infra)", summary["failed_infra"]),
+        ("Blocked", summary["blocked"]),
+        ("Skipped", summary["skipped"]),
+        ("Flaky (Observed)", summary["flaky"]),
+        ("Overall Pass %", f"{summary['overall_pass_pct']}%"),
+        ("Critical Total (C_total)", summary["critical_total"]),
+        ("Critical Non-Pass (C_nonpass)", summary["critical_nonpass"]),
+        ("Critical Fail %", f"{summary['critical_fail_pct']}%"),
+        ("Retries Enabled", str(summary["retries_enabled"])),
+        ("Flaky Measurement Status", summary["flaky_measurement_status"]),
+        ("Flaky Rate", flaky_val),
+        ("Flaky Gate Status", summary["flaky_gate_status"]),
+        ("Zero-Tolerance Violations", len(summary["zero_tolerance_violations"])),
+        ("Gate Notes", " | ".join(summary.get("gate_notes", [])) or "None"),
+    ]
+    for k, v in summary_rows:
+        ws_sum.append([sanitize_excel_cell(k, secrets), sanitize_excel_cell(v, secrets)])
+    ws_sum.column_dimensions["A"].width = 30
+    ws_sum.column_dimensions["B"].width = 64
+
+    # Sheet 2: Test Results
+    ws_res = wb.create_sheet("Test Results")
+    res_cols = [
+        "Case ID",
+        "Category",
+        "Tool / Feature",
+        "Severity",
+        "Test Name",
+        "Description",
+        "Display Status",
+        "Execution Outcome",
+        "Coverage Scope",
+        "Duration (s)",
+        "Timestamp (UTC)",
+        "Failure Reason",
+        "Documented Limitation",
+        "Screenshot Path",
+        "Console Log Path",
+    ]
+    _style_header(ws_res, res_cols)
+    for r in report_data["results"]:
+        art = r.get("artifacts") or {}
+        row = [
+            r["case_id"],
+            r["category"],
+            r["tool_or_feature"],
+            r["severity"],
+            r["test_name"],
+            r["description"],
+            r["display_status"],
+            r["execution_outcome"],
+            r["coverage_scope"],
+            r["duration_seconds"],
+            r["timestamp_utc"],
+            r.get("failure_reason") or "",
+            r.get("documented_limitation") or "",
+            art.get("screenshot") or "",
+            art.get("console_log") or "",
+        ]
+        ws_res.append([sanitize_excel_cell(val, secrets) for val in row])
+        fill = status_fills.get(r["display_status"])
+        if fill:
+            ws_res.cell(row=ws_res.max_row, column=7).fill = fill
+    ws_res.auto_filter.ref = ws_res.dimensions
+
+    # Sheet 3: Documented Limitations
+    ws_lim = wb.create_sheet("Documented Limitations")
+    _style_header(ws_lim, ["Case ID", "Severity", "Tool / Feature", "Documented Limitation"])
+    for item in report_data.get("documented_limitations", []):
+        ws_lim.append(
+            [
+                sanitize_excel_cell(item["case_id"], secrets),
+                sanitize_excel_cell(item["severity"], secrets),
+                sanitize_excel_cell(item["tool_or_feature"], secrets),
+                sanitize_excel_cell(item["limitation"], secrets),
+            ]
+        )
+    ws_lim.column_dimensions["A"].width = 16
+    ws_lim.column_dimensions["B"].width = 12
+    ws_lim.column_dimensions["C"].width = 24
+    ws_lim.column_dimensions["D"].width = 90
+
+    # Sheet 4: Evidence Index
+    ws_ev = wb.create_sheet("Evidence Index")
+    _style_header(ws_ev, ["Case ID", "Artifact Type", "Relative Path"])
+    for r in report_data["results"]:
+        art = r.get("artifacts") or {}
+        if art.get("screenshot"):
+            ws_ev.append(
+                [
+                    sanitize_excel_cell(r["case_id"], secrets),
+                    "screenshot",
+                    sanitize_excel_cell(art["screenshot"], secrets),
+                ]
+            )
+        if art.get("console_log"):
+            ws_ev.append(
+                [
+                    sanitize_excel_cell(r["case_id"], secrets),
+                    "console_log",
+                    sanitize_excel_cell(art["console_log"], secrets),
+                ]
+            )
+    ws_ev.column_dimensions["A"].width = 18
+    ws_ev.column_dimensions["B"].width = 18
+    ws_ev.column_dimensions["C"].width = 64
+
+    wb.save(output_path)
+    return output_path
+
+
+def write_markdown_summary(
+    report_data: dict[str, Any],
+    output_path: Path,
+    secrets: Iterable[str] = (),
+) -> Path:
+    """Write a concise consolidated Markdown summary suitable for CI job summaries."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    meta = report_data["run_metadata"]
+    summary = report_data["summary"]
+    recon = report_data["reconciliation"]
+    flaky_str = (
+        f"{summary['flaky_rate_pct']}%"
+        if summary["flaky_rate_pct"] is not None
+        else f"{summary['flaky_measurement_status']} ({summary['flaky_gate_status']})"
+    )
+
+    lines = [
+        "# BioAnalyzer Selenium E2E Summary",
+        "",
+        f"- **Gate Verdict:** `{summary['gate_verdict']}`",
+        f"- **Generated (UTC):** `{meta['generated_at_utc']}`",
+        f"- **Target Host:** `{meta['target_host']}`",
+        f"- **Scheduled (`N_scheduled`):** `{summary['n_scheduled']}` "
+        f"(Inventory: `{recon['inventory_target_total']}`, Collected: `{recon['collected']}`, "
+        f"Executed: `{recon['executed']}`, Deselected: `{recon['deselected']}`, "
+        f"Missing: `{len(recon['missing_or_uncollected'])}`)",
+        f"- **Overall Pass%:** `{summary['overall_pass_pct']}%` "
+        f"(`passed={summary['passed']}`: `{summary['passed_full']}` full, "
+        f"`{summary['passed_partial_coverage']}` partial)",
+        f"- **Critical Fail%:** `{summary['critical_fail_pct']}%` "
+        f"(`{summary['critical_nonpass']}/{summary['critical_total']}`)",
+        f"- **Outcomes:** `failed_app={summary['failed_app']}`, `failed_infra={summary['failed_infra']}`, "
+        f"`blocked={summary['blocked']}`, `skipped={summary['skipped']}`, `flaky={summary['flaky']}`",
+        f"- **Flaky Rate:** `{flaky_str}`",
+    ]
+    if summary.get("gate_notes"):
+        lines.append("")
+        lines.append("## Gate Notes")
+        for note in summary["gate_notes"]:
+            lines.append(f"- {redact_secrets(note, secrets)}")
+    if summary.get("zero_tolerance_violations"):
+        lines.append("")
+        lines.append("## Zero-Tolerance Violations")
+        for v in summary["zero_tolerance_violations"]:
+            lines.append(
+                f"- **{v['case_id']}** ({v['rule']}): {redact_secrets(v['detail'], secrets)}"
+            )
+
+    output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return output_path
+
+
+def generate_all_reports(
+    report_data: dict[str, Any],
+    reports_dir: Path,
+    secrets: Iterable[str] = (),
+) -> dict[str, Path]:
+    """Generate canonical results.json plus HTML, Excel, and Markdown summary reports."""
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    return {
+        "json": write_json_report(report_data, reports_dir / "results.json", secrets=secrets),
+        "html": write_html_report(report_data, reports_dir / "report.html", secrets=secrets),
+        "xlsx": write_excel_report(report_data, reports_dir / "report.xlsx", secrets=secrets),
+        "markdown": write_markdown_summary(report_data, reports_dir / "summary.md", secrets=secrets),
+    }

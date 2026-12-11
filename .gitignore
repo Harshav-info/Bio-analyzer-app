@@ -1,0 +1,22 @@
+# Dependencies & Node
+node_modules/
+expo/node_modules/
+
+# Local environment files (may contain keys)
+.env
+.env*.local
+expo/.env
+expo/.env*.local
+
+# Expo local state & build outputs
+.expo/
+expo/.expo/
+dist/
+expo/dist/
+
+# Test reports, screenshots, and Python caches
+e2e/reports/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
