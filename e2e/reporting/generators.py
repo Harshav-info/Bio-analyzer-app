@@ -426,16 +426,414 @@ def write_markdown_summary(
     return output_path
 
 
+def _result_module(r: dict[str, Any]) -> str:
+    return str(r.get("tool_or_feature") or r.get("category") or "Unknown")
+
+
+def _result_expected(r: dict[str, Any]) -> str:
+    val = r.get("expected_result")
+    if val is not None and str(val).strip():
+        return str(val).strip()
+    desc = r.get("description")
+    return str(desc).strip() if desc is not None and str(desc).strip() else ""
+
+
+def _result_actual(r: dict[str, Any]) -> str:
+    val = r.get("actual_result")
+    if val is not None and str(val).strip():
+        return str(val).strip()
+    outcome = str(r.get("execution_outcome") or "")
+    if outcome == "passed":
+        scope = str(r.get("coverage_scope") or "full")
+        return "Passed (partial coverage)" if scope == "partial" else "Passed (full coverage)"
+    reason = r.get("failure_reason")
+    if reason is not None and str(reason).strip():
+        return str(reason).strip()
+    return str(r.get("display_status") or outcome or "")
+
+
+def _is_failed_outcome(r: dict[str, Any]) -> bool:
+    return str(r.get("execution_outcome") or "") in {"failed_app", "failed_infra"}
+
+
+def _total_duration_seconds(results: list[dict[str, Any]]) -> float:
+    return round(sum(float(r.get("duration_seconds") or 0.0) for r in results), 3)
+
+
+def _compute_module_stats(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    by_mod: dict[str, dict[str, Any]] = {}
+    for r in results:
+        mod = _result_module(r)
+        entry = by_mod.setdefault(
+            mod,
+            {
+                "module": mod,
+                "total": 0,
+                "passed": 0,
+                "failed": 0,
+                "skipped": 0,
+                "blocked": 0,
+                "duration_seconds": 0.0,
+            },
+        )
+        entry["total"] += 1
+        outcome = str(r.get("execution_outcome") or "")
+        if outcome == "passed":
+            entry["passed"] += 1
+        elif outcome in {"failed_app", "failed_infra"}:
+            entry["failed"] += 1
+        elif outcome == "skipped":
+            entry["skipped"] += 1
+        elif outcome == "blocked":
+            entry["blocked"] += 1
+        entry["duration_seconds"] = round(
+            entry["duration_seconds"] + float(r.get("duration_seconds") or 0.0), 3
+        )
+    rows: list[dict[str, Any]] = []
+    for mod in sorted(by_mod.keys()):
+        e = by_mod[mod]
+        denom = e["total"]
+        e["pass_pct"] = round((e["passed"] / denom) * 100.0, 2) if denom > 0 else 0.0
+        rows.append(e)
+    return rows
+
+
+def _create_styled_workbook():
+    wb = Workbook()
+    header_fill = PatternFill(start_color="082032", end_color="082032", fill_type="solid")
+    header_font = Font(color="FFFFFF", bold=True)
+    status_fills = {
+        "PASS": PatternFill(start_color="D1FAE5", end_color="D1FAE5", fill_type="solid"),
+        "PARTIAL": PatternFill(start_color="FEF3C7", end_color="FEF3C7", fill_type="solid"),
+        "FAILED_APP": PatternFill(start_color="FEE2E2", end_color="FEE2E2", fill_type="solid"),
+        "FAILED_INFRA": PatternFill(start_color="FFEDD5", end_color="FFEDD5", fill_type="solid"),
+        "BLOCKED": PatternFill(start_color="F3E8FF", end_color="F3E8FF", fill_type="solid"),
+        "BLOCKED_UNCOLLECTED": PatternFill(start_color="F3E8FF", end_color="F3E8FF", fill_type="solid"),
+        "SKIPPED": PatternFill(start_color="E2E8F0", end_color="E2E8F0", fill_type="solid"),
+    }
+    return wb, header_fill, header_font, status_fills
+
+
+def _apply_header_and_widths(ws, cols: list[str], widths: list[int], header_fill, header_font, secrets: Iterable[str]) -> None:
+    ws.append([sanitize_excel_cell(c, secrets) for c in cols])
+    for cell in ws[1]:
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(vertical="center", wrap_text=True)
+    ws.freeze_panes = "A2"
+    for idx, width in enumerate(widths, start=1):
+        col_letter = ws.cell(row=1, column=idx).column_letter
+        ws.column_dimensions[col_letter].width = width
+
+
+def write_automation_test_report_xlsx(
+    report_data: dict[str, Any],
+    output_path: Path,
+    secrets: Iterable[str] = (),
+) -> Path:
+    """Generate Automation_Test_Report.xlsx with the exact 6 required worksheets."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    wb, header_fill, header_font, status_fills = _create_styled_workbook()
+
+    results: list[dict[str, Any]] = list(report_data.get("results") or [])
+    meta = report_data.get("run_metadata") or {}
+    summary = report_data.get("summary") or {}
+    recon = report_data.get("reconciliation") or {}
+
+    case_cols = [
+        "Test ID",
+        "Module",
+        "Test Name",
+        "Status",
+        "Execution Time",
+        "Priority",
+        "Expected Result",
+        "Actual Result",
+        "Failure Reason",
+        "Coverage Scope",
+    ]
+    case_widths = [15, 24, 42, 16, 15, 12, 48, 40, 48, 15]
+
+    def _append_case_rows(ws, subset: list[dict[str, Any]]) -> None:
+        for r in subset:
+            status_str = str(r.get("display_status") or r.get("execution_outcome") or "")
+            row = [
+                r.get("case_id") or "",
+                _result_module(r),
+                r.get("test_name") or "",
+                status_str,
+                round(float(r.get("duration_seconds") or 0.0), 3),
+                r.get("severity") or "Unknown",
+                _result_expected(r),
+                _result_actual(r),
+                r.get("failure_reason") or "",
+                r.get("coverage_scope") or "",
+            ]
+            ws.append([sanitize_excel_cell(v, secrets) for v in row])
+            fill = status_fills.get(status_str)
+            if fill:
+                ws.cell(row=ws.max_row, column=4).fill = fill
+        if ws.max_row >= 1:
+            ws.auto_filter.ref = ws.dimensions
+
+    # 1. Executed Test Cases
+    ws_exec = wb.active
+    ws_exec.title = "Executed Test Cases"
+    _apply_header_and_widths(ws_exec, case_cols, case_widths, header_fill, header_font, secrets)
+    _append_case_rows(ws_exec, results)
+
+    # 2. Passed Tests
+    ws_pass = wb.create_sheet("Passed Tests")
+    _apply_header_and_widths(ws_pass, case_cols, case_widths, header_fill, header_font, secrets)
+    _append_case_rows(ws_pass, [r for r in results if str(r.get("execution_outcome") or "") == "passed"])
+
+    # 3. Failed Tests
+    ws_fail = wb.create_sheet("Failed Tests")
+    _apply_header_and_widths(ws_fail, case_cols, case_widths, header_fill, header_font, secrets)
+    _append_case_rows(ws_fail, [r for r in results if _is_failed_outcome(r)])
+
+    # 4. Skipped Tests
+    ws_skip = wb.create_sheet("Skipped Tests")
+    _apply_header_and_widths(ws_skip, case_cols, case_widths, header_fill, header_font, secrets)
+    _append_case_rows(ws_skip, [r for r in results if str(r.get("execution_outcome") or "") == "skipped"])
+
+    # 5. Execution Metrics
+    ws_met = wb.create_sheet("Execution Metrics")
+    _apply_header_and_widths(ws_met, ["Metric", "Value"], [32, 60], header_fill, header_font, secrets)
+    flaky_val = (
+        f"{summary['flaky_rate_pct']}%"
+        if summary.get("flaky_rate_pct") is not None
+        else summary.get("flaky_measurement_status", "NOT_MEASURED")
+    )
+    failed_total = int(summary.get("failed_app", 0)) + int(summary.get("failed_infra", 0))
+    metric_rows = [
+        ("Gate Verdict", summary.get("gate_verdict", "")),
+        ("Generated At (UTC)", meta.get("generated_at_utc", "")),
+        ("Execution Mode", meta.get("execution_mode", "")),
+        ("Target Host", meta.get("target_host", "")),
+        ("Scheduled (N_scheduled)", summary.get("n_scheduled", len(results))),
+        ("Executed", recon.get("executed", len(results))),
+        ("Passed (Total)", summary.get("passed", 0)),
+        ("Passed (Full Coverage)", summary.get("passed_full", 0)),
+        ("Passed (Partial Coverage)", summary.get("passed_partial_coverage", 0)),
+        ("Failed (Total)", failed_total),
+        ("Failed (App)", summary.get("failed_app", 0)),
+        ("Failed (Infra)", summary.get("failed_infra", 0)),
+        ("Blocked", summary.get("blocked", 0)),
+        ("Skipped", summary.get("skipped", 0)),
+        ("Overall Pass %", f"{summary.get('overall_pass_pct', 0.0)}%"),
+        ("Total Execution Duration (s)", _total_duration_seconds(results)),
+        ("Critical Total", summary.get("critical_total", 0)),
+        ("Critical Non-Pass", summary.get("critical_nonpass", 0)),
+        ("Critical Fail %", f"{summary.get('critical_fail_pct', 0.0)}%"),
+        ("Flaky Rate", flaky_val),
+        ("Flaky Gate Status", summary.get("flaky_gate_status", "NOT_EVALUATED")),
+        ("Zero-Tolerance Violations", len(summary.get("zero_tolerance_violations") or [])),
+    ]
+    for k, v in metric_rows:
+        ws_met.append([sanitize_excel_cell(k, secrets), sanitize_excel_cell(v, secrets)])
+
+    # 6. Defect Summary
+    ws_def = wb.create_sheet("Defect Summary")
+    def_cols = [
+        "Test ID",
+        "Module",
+        "Priority",
+        "Status",
+        "Failure Reason",
+        "Screenshot Path",
+        "Console Log Path",
+    ]
+    _apply_header_and_widths(ws_def, def_cols, [15, 24, 12, 18, 52, 38, 38], header_fill, header_font, secrets)
+    defects = [
+        r for r in results if str(r.get("execution_outcome") or "") in {"failed_app", "failed_infra", "blocked"}
+    ]
+    for r in defects:
+        art = r.get("artifacts") or {}
+        row = [
+            r.get("case_id") or "",
+            _result_module(r),
+            r.get("severity") or "Unknown",
+            r.get("display_status") or r.get("execution_outcome") or "",
+            r.get("failure_reason") or "",
+            art.get("screenshot") or "",
+            art.get("console_log") or "",
+        ]
+        ws_def.append([sanitize_excel_cell(v, secrets) for v in row])
+    if ws_def.max_row >= 1:
+        ws_def.auto_filter.ref = ws_def.dimensions
+
+    wb.save(output_path)
+    return output_path
+
+
+def write_failed_cases_xlsx(
+    report_data: dict[str, Any],
+    output_path: Path,
+    secrets: Iterable[str] = (),
+) -> Path:
+    """Generate Failed_Test_Cases.xlsx containing all failed cases."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    wb, header_fill, header_font, _ = _create_styled_workbook()
+    ws = wb.active
+    ws.title = "Failed Tests"
+    cols = [
+        "Test ID",
+        "Module",
+        "Test Name",
+        "Priority",
+        "Execution Time",
+        "Expected Result",
+        "Actual Result",
+        "Failure Reason",
+    ]
+    _apply_header_and_widths(ws, cols, [15, 24, 42, 12, 15, 48, 40, 52], header_fill, header_font, secrets)
+    results = [r for r in (report_data.get("results") or []) if _is_failed_outcome(r)]
+    for r in results:
+        row = [
+            r.get("case_id") or "",
+            _result_module(r),
+            r.get("test_name") or "",
+            r.get("severity") or "Unknown",
+            round(float(r.get("duration_seconds") or 0.0), 3),
+            _result_expected(r),
+            _result_actual(r),
+            r.get("failure_reason") or "",
+        ]
+        ws.append([sanitize_excel_cell(v, secrets) for v in row])
+    ws.auto_filter.ref = ws.dimensions
+    wb.save(output_path)
+    return output_path
+
+
+def write_passed_cases_xlsx(
+    report_data: dict[str, Any],
+    output_path: Path,
+    secrets: Iterable[str] = (),
+) -> Path:
+    """Generate Passed_Test_Cases.xlsx containing all passed cases and execution details."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    wb, header_fill, header_font, status_fills = _create_styled_workbook()
+    ws = wb.active
+    ws.title = "Passed Tests"
+    cols = [
+        "Test ID",
+        "Module",
+        "Test Name",
+        "Status",
+        "Priority",
+        "Execution Time",
+        "Expected Result",
+        "Actual Result",
+        "Coverage Scope",
+    ]
+    _apply_header_and_widths(ws, cols, [15, 24, 42, 14, 12, 15, 48, 36, 15], header_fill, header_font, secrets)
+    results = [r for r in (report_data.get("results") or []) if str(r.get("execution_outcome") or "") == "passed"]
+    for r in results:
+        status_str = str(r.get("display_status") or "PASS")
+        row = [
+            r.get("case_id") or "",
+            _result_module(r),
+            r.get("test_name") or "",
+            status_str,
+            r.get("severity") or "Unknown",
+            round(float(r.get("duration_seconds") or 0.0), 3),
+            _result_expected(r),
+            _result_actual(r),
+            r.get("coverage_scope") or "",
+        ]
+        ws.append([sanitize_excel_cell(v, secrets) for v in row])
+        fill = status_fills.get(status_str)
+        if fill:
+            ws.cell(row=ws.max_row, column=4).fill = fill
+    ws.auto_filter.ref = ws.dimensions
+    wb.save(output_path)
+    return output_path
+
+
+def write_summary_report_xlsx(
+    report_data: dict[str, Any],
+    output_path: Path,
+    secrets: Iterable[str] = (),
+) -> Path:
+    """Generate Summary_Report.xlsx with overall execution metrics and module-level statistics."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    wb, header_fill, header_font, _ = _create_styled_workbook()
+    results: list[dict[str, Any]] = list(report_data.get("results") or [])
+    summary = report_data.get("summary") or {}
+    meta = report_data.get("run_metadata") or {}
+
+    ws_sum = wb.active
+    ws_sum.title = "Execution Summary"
+    _apply_header_and_widths(ws_sum, ["Metric", "Value"], [32, 54], header_fill, header_font, secrets)
+    failed_total = int(summary.get("failed_app", 0)) + int(summary.get("failed_infra", 0))
+    flaky_val = (
+        f"{summary['flaky_rate_pct']}%"
+        if summary.get("flaky_rate_pct") is not None
+        else summary.get("flaky_measurement_status", "NOT_MEASURED")
+    )
+    overall_rows = [
+        ("Gate Verdict", summary.get("gate_verdict", "")),
+        ("Generated At (UTC)", meta.get("generated_at_utc", "")),
+        ("Target Host", meta.get("target_host", "")),
+        ("Total Scheduled", summary.get("n_scheduled", len(results))),
+        ("Passed (Total)", summary.get("passed", 0)),
+        ("Passed (Full Coverage)", summary.get("passed_full", 0)),
+        ("Passed (Partial Coverage)", summary.get("passed_partial_coverage", 0)),
+        ("Failed (Total)", failed_total),
+        ("Skipped", summary.get("skipped", 0)),
+        ("Blocked", summary.get("blocked", 0)),
+        ("Pass Percentage", f"{summary.get('overall_pass_pct', 0.0)}%"),
+        ("Critical Fail Percentage", f"{summary.get('critical_fail_pct', 0.0)}%"),
+        ("Execution Duration (s)", _total_duration_seconds(results)),
+        ("Flaky Rate", flaky_val),
+    ]
+    for k, v in overall_rows:
+        ws_sum.append([sanitize_excel_cell(k, secrets), sanitize_excel_cell(v, secrets)])
+
+    ws_mod = wb.create_sheet("Module Statistics")
+    mod_cols = ["Module", "Total", "Passed", "Failed", "Skipped", "Blocked", "Pass %", "Duration (s)"]
+    _apply_header_and_widths(ws_mod, mod_cols, [28, 10, 10, 10, 10, 10, 12, 14], header_fill, header_font, secrets)
+    for m in _compute_module_stats(results):
+        row = [
+            m["module"],
+            m["total"],
+            m["passed"],
+            m["failed"],
+            m["skipped"],
+            m["blocked"],
+            f"{m['pass_pct']}%",
+            m["duration_seconds"],
+        ]
+        ws_mod.append([sanitize_excel_cell(v, secrets) for v in row])
+    ws_mod.auto_filter.ref = ws_mod.dimensions
+
+    wb.save(output_path)
+    return output_path
+
+
 def generate_all_reports(
     report_data: dict[str, Any],
     reports_dir: Path,
     secrets: Iterable[str] = (),
 ) -> dict[str, Path]:
-    """Generate canonical results.json plus HTML, Excel, and Markdown summary reports."""
+    """Generate canonical results.json plus HTML, Excel workbooks, and Markdown summary."""
     reports_dir.mkdir(parents=True, exist_ok=True)
     return {
         "json": write_json_report(report_data, reports_dir / "results.json", secrets=secrets),
         "html": write_html_report(report_data, reports_dir / "report.html", secrets=secrets),
         "xlsx": write_excel_report(report_data, reports_dir / "report.xlsx", secrets=secrets),
+        "automation_report_xlsx": write_automation_test_report_xlsx(
+            report_data, reports_dir / "Automation_Test_Report.xlsx", secrets=secrets
+        ),
+        "failed_xlsx": write_failed_cases_xlsx(
+            report_data, reports_dir / "Failed_Test_Cases.xlsx", secrets=secrets
+        ),
+        "passed_xlsx": write_passed_cases_xlsx(
+            report_data, reports_dir / "Passed_Test_Cases.xlsx", secrets=secrets
+        ),
+        "summary_xlsx": write_summary_report_xlsx(
+            report_data, reports_dir / "Summary_Report.xlsx", secrets=secrets
+        ),
         "markdown": write_markdown_summary(report_data, reports_dir / "summary.md", secrets=secrets),
     }

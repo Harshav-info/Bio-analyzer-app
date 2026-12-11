@@ -187,7 +187,7 @@ jobs:
           name: bioanalyzer-e2e-reports-no-auth
           path: e2e/reports/no-auth
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 30
 
   e2e-live-authenticated:
     name: Live Read-Only Selenium E2E (32 Authenticated Tests)
@@ -264,4 +264,66 @@ jobs:
           name: bioanalyzer-e2e-reports-authenticated
           path: e2e/reports/authenticated
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 30
+
+  publish-e2e-summary:
+    name: Publish Combined Live Selenium E2E Summary
+    needs:
+      - build-and-validate
+      - deploy-pages
+      - e2e-live-no-auth
+      - e2e-live-authenticated
+    if: >
+      !cancelled()
+      && github.repository == 'Harshav-info/Bio-analyzer-app'
+      && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download unauthenticated E2E report artifact
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: bioanalyzer-e2e-reports-no-auth
+          path: e2e/reports/downloaded-no-auth
+
+      - name: Download authenticated E2E report artifact
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: bioanalyzer-e2e-reports-authenticated
+          path: e2e/reports/downloaded-authenticated
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: e2e/requirements.txt
+
+      - name: Install Selenium & reporting dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r e2e/requirements.txt
+
+      - name: Publish combined E2E summary to GitHub Actions Step Summary
+        env:
+          BUILD_STATUS: ${{ needs.build-and-validate.result }}
+          DEPLOY_STATUS: ${{ needs.deploy-pages.result }}
+          NO_AUTH_STATUS: ${{ needs.e2e-live-no-auth.result }}
+          AUTH_STATUS: ${{ needs.e2e-live-authenticated.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >
+          python -m e2e.reporting.ci_summary
+          --no-auth-json e2e/reports/downloaded-no-auth/results.json
+          --auth-json e2e/reports/downloaded-authenticated/results.json
+          --deployment-url "${{ env.LIVE_BASE_URL }}"
+          --build-status "$BUILD_STATUS"
+          --deploy-status "$DEPLOY_STATUS"
+          --no-auth-status "$NO_AUTH_STATUS"
+          --auth-status "$AUTH_STATUS"
+          --run-url "$RUN_URL"
