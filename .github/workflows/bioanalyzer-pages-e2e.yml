@@ -5,6 +5,10 @@ on:
     branches:
       - main
       - feat/selenium-e2e-framework
+  pull_request:
+    branches:
+      - main
+      - feat/selenium-e2e-framework
   workflow_dispatch:
 
 # Least-privilege default: read-only repository contents for all jobs.
@@ -13,8 +17,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: "bioanalyzer-pages-e2e"
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('bioanalyzer-pr-{0}', github.ref) || 'bioanalyzer-pages-e2e' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   EXPO_BASE_URL: /Bio-analyzer-app
@@ -28,10 +32,10 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: "22"
           cache: "npm"
@@ -42,14 +46,17 @@ jobs:
         run: npm ci
 
       - name: Run frontend TypeScript typecheck
+        id: typecheck
         working-directory: expo
         run: npm run typecheck
 
       - name: Run existing frontend unit & scientific tests
+        id: frontend_tests
         working-directory: expo
         run: npm run test:frontend
 
       - name: Verify required public Supabase build variables are configured
+        if: github.event_name != 'pull_request'
         env:
           CHECK_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
           CHECK_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
@@ -72,14 +79,15 @@ jobs:
           fi
 
       - name: Build Expo Web for GitHub Pages (with postexport & bundle secret scan)
+        id: web_build
         working-directory: expo
         env:
           EXPO_BASE_URL: ${{ env.EXPO_BASE_URL }}
-          # Public client-side configuration only.
+          # Public client-side configuration only (omitted on pull_request so PR builds stay offline-only).
           # Never supply SUPABASE_SERVICE_ROLE_KEY or GOOGLE_API_KEY to frontend builds.
-          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
-          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
-          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ github.event_name != 'pull_request' && vars.EXPO_PUBLIC_SUPABASE_URL || '' }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ github.event_name != 'pull_request' && vars.EXPO_PUBLIC_SUPABASE_ANON_KEY || '' }}
+          EXPO_PUBLIC_API_URL: ${{ github.event_name != 'pull_request' && vars.EXPO_PUBLIC_API_URL || '' }}
         run: npm run build:web:gh-pages
 
       - name: Verify GitHub Pages build artifact contents
@@ -88,10 +96,11 @@ jobs:
           test -f dist/index.html
           test -f dist/404.html
           test -f dist/.nojekyll
+          test -f dist/favicon.svg
           test -d dist/_expo
 
       - name: Setup Python 3.11 for offline Selenium framework validation
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
           cache: "pip"
@@ -102,11 +111,40 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r e2e/requirements.txt
 
-      - name: Run 50 offline framework & reporting self-tests
-        run: python -m pytest -c e2e/pytest.ini -m framework
+      - name: Run offline framework & reporting self-tests
+        id: offline_e2e
+        run: python -m pytest -c e2e/pytest.ini e2e -m framework
+
+      - name: Publish PR offline validation summary
+        if: always() && github.event_name == 'pull_request'
+        env:
+          OUT_TYPECHECK: ${{ steps.typecheck.outcome }}
+          OUT_FRONTEND: ${{ steps.frontend_tests.outcome }}
+          OUT_WEB_BUILD: ${{ steps.web_build.outcome }}
+          OUT_OFFLINE_E2E: ${{ steps.offline_e2e.outcome }}
+        run: |
+          if [ "$OUT_TYPECHECK" = "success" ] && [ "$OUT_FRONTEND" = "success" ] && [ "$OUT_WEB_BUILD" = "success" ] && [ "$OUT_OFFLINE_E2E" = "success" ]; then
+            OVERALL="PASS"
+          else
+            OVERALL="FAIL"
+          fi
+          {
+            echo "## BioAnalyzer — Pull Request Offline Validation Summary"
+            echo ""
+            echo "| Validation Step | Outcome |"
+            echo "| :--- | :---: |"
+            echo "| TypeScript Typecheck (\`npm run typecheck\`) | \`${OUT_TYPECHECK:-skipped}\` |"
+            echo "| Frontend Unit & Scientific Tests (\`npm run test:frontend\`) | \`${OUT_FRONTEND:-skipped}\` |"
+            echo "| Expo Web Build & Secret Scan (\`npm run build:web:gh-pages\`) | \`${OUT_WEB_BUILD:-skipped}\` |"
+            echo "| Offline Selenium Framework & Reporting Tests (\`pytest -m framework\`) | \`${OUT_OFFLINE_E2E:-skipped}\` |"
+            echo "| **Overall PR Validation Status** | **\`${OVERALL}\`** |"
+            echo ""
+            echo "- GitHub Pages deployment, live production Selenium tests, and QA credentials are **excluded** on pull requests."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Expo dist artifact for GitHub Pages
-        uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: expo/dist
 
@@ -125,7 +163,7 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5.0.1
 
   e2e-live-no-auth:
     name: Live Read-Only Selenium E2E (6 Unauthenticated Tests)
@@ -138,7 +176,7 @@ jobs:
       E2E_REPORTS_DIR: ${{ github.workspace }}/e2e/reports/no-auth
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Verify published HTTPS URL responds with HTTP 200
         env:
@@ -157,7 +195,7 @@ jobs:
           exit 1
 
       - name: Setup Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
           cache: "pip"
@@ -182,7 +220,7 @@ jobs:
 
       - name: Upload unauthenticated E2E report artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: bioanalyzer-e2e-reports-no-auth
           path: e2e/reports/no-auth
@@ -226,11 +264,11 @@ jobs:
 
       - name: Checkout repository
         if: steps.qa_check.outputs.configured == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Setup Python 3.11
         if: steps.qa_check.outputs.configured == 'true'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
           cache: "pip"
@@ -259,7 +297,7 @@ jobs:
 
       - name: Upload authenticated E2E report artifacts
         if: always() && steps.qa_check.outputs.configured == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: bioanalyzer-e2e-reports-authenticated
           path: e2e/reports/authenticated
@@ -282,24 +320,24 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Download unauthenticated E2E report artifact
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8.0.2
         with:
           name: bioanalyzer-e2e-reports-no-auth
           path: e2e/reports/downloaded-no-auth
 
       - name: Download authenticated E2E report artifact
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8.0.2
         with:
           name: bioanalyzer-e2e-reports-authenticated
           path: e2e/reports/downloaded-authenticated
 
       - name: Setup Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
           cache: "pip"
