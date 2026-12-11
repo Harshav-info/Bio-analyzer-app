@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="BioAnalyzer">
+  <rect width="64" height="64" rx="14" fill="#0B1120" />
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="21" y1="16" x2="43" y2="16" stroke="#334155" stroke-width="2.5" />
+    <line x1="24" y1="24" x2="40" y2="24" stroke="#0EA5E9" stroke-width="2.5" />
+    <line x1="24" y1="40" x2="40" y2="40" stroke="#14B8A6" stroke-width="2.5" />
+    <line x1="21" y1="48" x2="43" y2="48" stroke="#334155" stroke-width="2.5" />
+    <path d="M20 10 C20 22, 44 26, 44 38 C44 46, 36 51, 20 54" stroke="#38BDF8" stroke-width="4" />
+    <path d="M44 10 C44 22, 20 26, 20 38 C20 46, 28 51, 44 54" stroke="#2DD4BF" stroke-width="4" />
+  </g>
+</svg>
