@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>BioAnalyzer Selenium E2E Report</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:#020b12; color:#e2f1f8; margin:0; padding:24px; }
+  h1, h2 { color:#00e5ff; margin-top:24px; }
+  .meta { color:#89a7b8; font-size:13px; margin-bottom:16px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin:16px 0; }
+  .card { background:#061826; border:1px solid #123247; border-radius:10px; padding:14px; }
+  .card .label { font-size:11px; color:#89a7b8; text-transform:uppercase; letter-spacing:1px; }
+  .card .value { font-size:22px; font-weight:700; margin-top:6px; }
+  table { width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }
+  th, td { border:1px solid #123247; padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#082032; color:#00e5ff; position:sticky; top:0; }
+  tr:nth-child(even) { background:#04131f; }
+  a { color:#4fd1ff; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-weight:700; font-size:11px; }
+  .badge-pass { background:#0d3b2e; color:#4ade80; border:1px solid #22c55e; }
+  .badge-partial { background:#3b2e0d; color:#facc15; border:1px solid #eab308; }
+  .badge-fail { background:#3f1018; color:#f87171; border:1px solid #ef4444; }
+  .badge-infra { background:#3b1f0d; color:#fb923c; border:1px solid #f97316; }
+  .badge-blocked { background:#2e163b; color:#c084fc; border:1px solid #a855f7; }
+  .badge-skip { background:#1e293b; color:#94a3b8; border:1px solid #64748b; }
+  .notice { background:#082032; border-left:4px solid #facc15; padding:10px 14px; margin:12px 0; }
+  .zt { background:#3f1018; border-left:4px solid #ef4444; padding:10px 14px; margin:12px 0; }
+</style>
+</head>
+<body>
+  <h1>BioAnalyzer — Selenium E2E Test Report</h1>
+  <div class="meta">
+    Generated: 2026-12-11T11:41:48Z · Mode: live_prod_readonly ·
+    Host: harshav-info.github.io · Python 3.11.18 ·
+    Selenium 4.55.0 · Pytest 9.2.0
+  </div>
+
+  <div class="cards">
+    <div class="card"><div class="label">Gate Verdict</div><div class="value">APPROVED</div></div>
+    <div class="card"><div class="label">Scheduled (N)</div><div class="value">32</div></div>
+    <div class="card"><div class="label">Overall Pass%</div><div class="value">100.0%</div></div>
+    <div class="card"><div class="label">Passed (Full / Partial)</div><div class="value">29 / 3</div></div>
+    <div class="card"><div class="label">Critical Fail%</div><div class="value">0.0% (0/6)</div></div>
+    <div class="card"><div class="label">Flaky Rate</div><div class="value">NOT_MEASURED</div></div>
+  </div>
+
+  
+  <div class="notice"><strong>Gate Notes</strong><ul><li>Flaky-rate gate NOT_EVALUATED (retries disabled; flaky_rate_pct=null).</li><li>3 case(s) passed with documented partial coverage: BA-DK-019, BA-FA-009, BA-SEC-006.</li></ul></div>
+
+  <h2>Inventory Reconciliation</h2>
+  <p class="meta">
+    Inventory Target: 38 ·
+    Scheduled: 32 ·
+    Collected: 32 ·
+    Executed: 32 ·
+    Deselected: 56 ·
+    Missing/Uncollected: 0
+  </p>
+
+  <h2>Test Case Results</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Case ID</th><th>Severity</th><th>Tool / Feature</th><th>Display Status</th>
+        <th>Outcome</th><th>Coverage</th><th>Duration</th><th>Failure Reason</th>
+        <th>Documented Limitation</th><th>Evidence</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><code>BA-A11Y-001</code></td><td>Medium</td><td>Auth Screen ARIA &amp; Live Region</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.268s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-A11Y-002</code></td><td>High</td><td>Keyboard Login Traversal</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>1.827s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-AL-011</code></td><td>High</td><td>Sequence Alignment</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.22s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-AUTH-002</code></td><td>Critical</td><td>Auth &amp; Session</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.034s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-AUTH-007</code></td><td>Critical</td><td>Auth &amp; Session</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>4.12s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-AUTH-008</code></td><td>Critical</td><td>Auth &amp; Session</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>4.514s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-AUTH-009</code></td><td>Medium</td><td>Auth &amp; Session</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>3.304s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-AUTH-010</code></td><td>Medium</td><td>Auth &amp; Session</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.032s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-CU-007</code></td><td>High</td><td>Codon Usage</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.77s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-DK-019</code></td><td>High</td><td>Ligand Docking</td><td><span class="badge badge-partial">PARTIAL</span></td><td>passed</td><td>partial</td><td>2.835s</td><td>—</td><td>Camera Orbit and Drag Ligand controls mount only after backend /api/v1/docking/prepare (forbidden in live_prod_readonly); live E2E verifies pre-prepare controls, Custom Box X=3 5-40 A validation, Heuristic pH warning, Vina disclaimer, and 0 console errors.</td><td>—</td></tr><tr><td><code>BA-FA-009</code></td><td>High</td><td>FASTA Parser</td><td><span class="badge badge-partial">PARTIAL</span></td><td>passed</td><td>partial</td><td>12.118s</td><td>—</td><td>FastaTab uses file-picker-only upload (expo-document-picker) with no text paste box; live E2E verifies Advanced navigation, upload CTA, title, and 0 console errors, while 3-record paste and List/Stats parsing are covered offline.</td><td>—</td></tr><tr><td><code>BA-FILE-002</code></td><td>High</td><td>File Export (Web)</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.851s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-GC-011</code></td><td>High</td><td>GC Content</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.232s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-HB-003</code></td><td>High</td><td>HelixBot Disabled State</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>3.506s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-MF-009</code></td><td>High</td><td>Motif Finder</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.509s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-MV-014</code></td><td>High</td><td>Mutant Viewer</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.039s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-MW-008</code></td><td>High</td><td>Molecular Weight</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.147s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-ORF-016</code></td><td>High</td><td>ORF Finder</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.371s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-PDB-008</code></td><td>High</td><td>3D PDB Viewer</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.1s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-PERF-002</code></td><td>Medium</td><td>Live Page Load &amp; Tab Switch Latency</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>3.64s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-PH-008</code></td><td>High</td><td>Phylogenetic Tree</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>3.332s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-PR-017</code></td><td>High</td><td>Primer Designer</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>1.775s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-RC-007</code></td><td>High</td><td>Reverse Complement</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.132s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-RC-008</code></td><td>Low</td><td>Reverse Complement</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.353s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-RE-009</code></td><td>High</td><td>Restriction Enzymes</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.826s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-RESP-001</code></td><td>High</td><td>Desktop Layout (1440x900)</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.207s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-RESP-002</code></td><td>High</td><td>Tablet &amp; Mobile Web (768x1024, 390x844)</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.509s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-RESP-003</code></td><td>High</td><td>Cross-Browser (Chrome All-15-Tools)</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.893s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-RESP-004</code></td><td>Critical</td><td>Browser Refresh &amp; Subpath Routing</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.603s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-SEC-006</code></td><td>Critical</td><td>XSS Escaping (Live Web)</td><td><span class="badge badge-partial">PARTIAL</span></td><td>passed</td><td>partial</td><td>3.811s</td><td>—</td><td>Substitutes Phylogenetic Tree free-text header input (phylo-label-input) for absent FASTA paste box alongside GC input and HelixBot chat; verifies JS non-execution (window.__xss === None) across all three surfaces.</td><td>—</td></tr><tr><td><code>BA-SEC-009</code></td><td>Critical</td><td>HTTPS Mixed-Content Hygiene</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>1.508s</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-TR-010</code></td><td>High</td><td>Protein Translation</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>2.228s</td><td>—</td><td>—</td><td>—</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Documented Partial-Coverage Limitations</h2>
+  <table>
+    <thead><tr><th>Case ID</th><th>Severity</th><th>Tool / Feature</th><th>Limitation</th></tr></thead>
+    <tbody><tr><td><code>BA-FA-009</code></td><td>High</td><td>FASTA Parser</td><td>FastaTab uses file-picker-only upload (expo-document-picker) with no text paste box; live E2E verifies Advanced navigation, upload CTA, title, and 0 console errors, while 3-record paste and List/Stats parsing are covered offline.</td></tr><tr><td><code>BA-DK-019</code></td><td>High</td><td>Ligand Docking</td><td>Camera Orbit and Drag Ligand controls mount only after backend /api/v1/docking/prepare (forbidden in live_prod_readonly); live E2E verifies pre-prepare controls, Custom Box X=3 5-40 A validation, Heuristic pH warning, Vina disclaimer, and 0 console errors.</td></tr><tr><td><code>BA-SEC-006</code></td><td>Critical</td><td>XSS Escaping (Live Web)</td><td>Substitutes Phylogenetic Tree free-text header input (phylo-label-input) for absent FASTA paste box alongside GC input and HelixBot chat; verifies JS non-execution (window.__xss === None) across all three surfaces.</td></tr></tbody>
+  </table>
+</body>
+</html>
