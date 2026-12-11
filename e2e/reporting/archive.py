@@ -264,7 +264,7 @@ def _compute_combined_metrics(
     deployment_url: str,
     no_auth_job_status: str,
     auth_job_status: str,
-    expected_total_live_cases: int = 38,
+    expected_total_live_cases: int = 46,
 ) -> dict[str, Any]:
     no_auth_present = no_auth_report is not None
     auth_present = auth_report is not None

@@ -53,7 +53,7 @@ def build_combined_ci_summary(
     no_auth_artifact_name: str = "bioanalyzer-e2e-reports-no-auth",
     auth_artifact_name: str = "bioanalyzer-e2e-reports-authenticated",
     artifact_retention_days: int = 30,
-    expected_total_live_cases: int = 38,
+    expected_total_live_cases: int = 46,
     generated_at_utc: Optional[str] = None,
     secrets: Iterable[str] = (),
 ) -> str:
@@ -177,7 +177,11 @@ def build_combined_ci_summary(
         key=lambda item: (-item[1]["passed"], item[0]),
     )[:5]
 
-    overall_completeness = "INCOMPLETE (missing suite report)" if incomplete else "COMPLETE (38/38 live cases accounted)"
+    overall_completeness = (
+        "INCOMPLETE (missing suite report)"
+        if incomplete
+        else f"COMPLETE ({executed}/{total_live} live cases accounted)"
+    )
 
     lines: list[str] = [
         "## BioAnalyzer — Live Selenium E2E Combined Summary",

@@ -174,7 +174,7 @@ jobs:
         uses: actions/deploy-pages@v5.0.1
 
   e2e-live-no-auth:
-    name: Live Read-Only Selenium E2E (6 Unauthenticated Tests)
+    name: Live Read-Only Selenium E2E (11 Unauthenticated Tests)
     needs: deploy-pages
     if: github.repository == 'Harshav-info/Bio-analyzer-app' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -214,7 +214,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r e2e/requirements.txt
 
-      - name: Run 6 unauthenticated live_prod_readonly Selenium tests
+      - name: Run 11 unauthenticated live_prod_readonly Selenium tests
         env:
           BASE_URL: ${{ env.LIVE_BASE_URL }}
           E2E_EXECUTION_MODE: live_prod_readonly
@@ -238,7 +238,7 @@ jobs:
           retention-days: 30
 
   e2e-live-authenticated:
-    name: Live Read-Only Selenium E2E (32 Authenticated Tests)
+    name: Live Read-Only Selenium E2E (35 Authenticated Tests)
     needs:
       - deploy-pages
       - e2e-live-no-auth
@@ -261,12 +261,12 @@ jobs:
         run: |
           if [ -n "$QA_EMAIL_CHECK" ] && [ -n "$QA_PASSWORD_CHECK" ]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
-            echo "QA credential secrets are configured; proceeding with 32 authenticated read-only tests."
+            echo "QA credential secrets are configured; proceeding with 35 authenticated read-only tests."
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::QA_EMAIL and/or QA_PASSWORD secrets are not configured. Skipping 32 requires_qa_auth live Selenium tests (NOT EXECUTED / NOT PASSED)."
+            echo "::notice::QA_EMAIL and/or QA_PASSWORD secrets are not configured. Skipping 35 requires_qa_auth live Selenium tests (NOT EXECUTED / NOT PASSED)."
             {
-              echo "### Authenticated Live Selenium Tests (32 cases)"
+              echo "### Authenticated Live Selenium Tests (35 cases)"
               echo "- **Status:** NOT EXECUTED (skipped safely because \`QA_EMAIL\` and/or \`QA_PASSWORD\` GitHub Secrets are not configured)."
               echo "- **Note:** Skipped tests are never counted as passed."
             } >> "$GITHUB_STEP_SUMMARY"
@@ -290,7 +290,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r e2e/requirements.txt
 
-      - name: Run 32 authenticated live_prod_readonly Selenium tests
+      - name: Run 35 authenticated live_prod_readonly Selenium tests
         if: steps.qa_check.outputs.configured == 'true'
         env:
           BASE_URL: ${{ env.LIVE_BASE_URL }}

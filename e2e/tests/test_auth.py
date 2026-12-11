@@ -1,6 +1,6 @@
 """Approved live_prod_readonly Authentication & Session Selenium tests.
 
-Inventory cases covered (9):
+Inventory cases covered (17):
 - BA-AUTH-001 (no_auth)
 - BA-AUTH-002 (requires_qa_auth)
 - BA-AUTH-004 (no_auth)
@@ -10,6 +10,14 @@ Inventory cases covered (9):
 - BA-AUTH-008 (requires_qa_auth)
 - BA-AUTH-009 (requires_qa_auth)
 - BA-AUTH-010 (requires_qa_auth)
+- BA-7G-AUTH-001 (no_auth)
+- BA-7G-AUTH-002 (no_auth)
+- BA-7G-AUTH-003 (no_auth)
+- BA-7G-AUTH-004 (requires_qa_auth)
+- BA-7G-AUTH-005 (no_auth)
+- BA-7G-AUTHZ-001 (no_auth)
+- BA-7G-AUTHZ-002 (requires_qa_auth)
+- BA-7G-SESS-003 (requires_qa_auth)
 
 Excluded by production safety policy:
 - BA-AUTH-003 (staging_qa_write)
@@ -256,3 +264,310 @@ def test_ba_auth_010_email_trims_whitespace_and_normalizes_uppercase(
     auth.enter_credentials(f"  {email.upper()}  ", password)
     auth.submit()
     auth.wait_visible(AuthPage.SIGN_OUT_BUTTON, timeout=5.0)
+
+
+@pytest.mark.live_prod_readonly
+@pytest.mark.no_auth
+@pytest.mark.case_id("BA-7G-AUTH-001")
+def test_ba_7g_auth_001_email_and_signup_confirm_edge_validation(
+    driver: WebDriver,
+    test_config: TestConfig,
+) -> None:
+    """BA-7G-AUTH-001: Rejects whitespace-only email, missing-TLD email, and blank signup confirm."""
+    driver.get(test_config.base_url)
+    auth = AuthPage(driver, timeout=test_config.explicit_wait_seconds)
+    auth.wait_for_auth_screen()
+
+    before_auth_reqs = [
+        u
+        for u in get_performance_resource_urls(driver)
+        if "/auth/v1/token" in u or "/auth/v1/signup" in u
+    ]
+
+    # Whitespace-only email rejected client-side
+    auth.enter_credentials("   ", "ValidPass123")
+    auth.submit()
+    assert "Please enter a valid email address." in auth.get_error_text()
+
+    # Missing-TLD email rejected client-side
+    auth.enter_credentials("user@domain", "ValidPass123")
+    auth.submit()
+    assert "Please enter a valid email address." in auth.get_error_text()
+
+    # Signup mode: valid email + 6-char password + blank confirm -> mismatch error (no signup call)
+    auth.select_mode("signup")
+    auth.wait_visible(AuthPage.CONFIRM_PASSWORD_INPUT)
+    auth.clear_and_type_testid(AuthPage.EMAIL_INPUT, "edge.check@example.com")
+    auth.clear_and_type_testid(AuthPage.PASSWORD_INPUT, "Valid1")
+    auth.clear_and_type_testid(AuthPage.CONFIRM_PASSWORD_INPUT, "")
+    auth.submit()
+    assert "Passwords do not match." in auth.get_error_text()
+
+    after_auth_reqs = [
+        u
+        for u in get_performance_resource_urls(driver)
+        if "/auth/v1/token" in u or "/auth/v1/signup" in u
+    ]
+    assert len(after_auth_reqs) == len(before_auth_reqs), (
+        "Unexpected Supabase auth network call fired during client-side validation."
+    )
+
+
+@pytest.mark.live_prod_readonly
+@pytest.mark.no_auth
+@pytest.mark.case_id("BA-7G-AUTH-002")
+def test_ba_7g_auth_002_switch_from_signup_back_to_login_resets_state(
+    driver: WebDriver,
+    test_config: TestConfig,
+) -> None:
+    """BA-7G-AUTH-002: Switching from Sign Up back to Log In clears error, password, and confirm field."""
+    driver.get(test_config.base_url)
+    auth = AuthPage(driver, timeout=test_config.explicit_wait_seconds)
+    auth.wait_for_auth_screen()
+
+    # Enter signup mode, populate password, and trigger client validation error
+    auth.select_mode("signup")
+    auth.wait_visible(AuthPage.CONFIRM_PASSWORD_INPUT)
+    auth.clear_and_type_testid(AuthPage.EMAIL_INPUT, "switch.check@example.com")
+    auth.clear_and_type_testid(AuthPage.PASSWORD_INPUT, "12345")
+    auth.submit()
+    assert auth.is_visible(AuthPage.ERROR_BANNER)
+
+    # Switch back to login via mode tab
+    auth.select_mode("login")
+    assert not auth.is_visible(AuthPage.CONFIRM_PASSWORD_INPUT, timeout=1.5)
+    assert not auth.is_visible(AuthPage.ERROR_BANNER, timeout=1.0)
+    assert auth.get_attribute_testid(AuthPage.MODE_LOGIN, "aria-selected") == "true"
+    assert (auth.get_attribute_testid(AuthPage.PASSWORD_INPUT, "value") or "") == ""
+
+    # Switch to signup and back via bottom auth-switch-mode link
+    auth.click_switch_mode_link()
+    auth.wait_visible(AuthPage.CONFIRM_PASSWORD_INPUT)
+    auth.click_switch_mode_link()
+    assert not auth.is_visible(AuthPage.CONFIRM_PASSWORD_INPUT, timeout=1.5)
+    assert auth.get_attribute_testid(AuthPage.MODE_LOGIN, "aria-selected") == "true"
+    assert_zero_severe_console_errors(driver, test_config.secret_values())
+
+
+@pytest.mark.live_prod_readonly
+@pytest.mark.no_auth
+@pytest.mark.case_id("BA-7G-AUTH-003")
+def test_ba_7g_auth_003_error_banner_updates_cleanly_after_editing_input(
+    driver: WebDriver,
+    test_config: TestConfig,
+) -> None:
+    """BA-7G-AUTH-003: Editing email after invalid-email error updates banner on re-submit with 0 API calls."""
+    driver.get(test_config.base_url)
+    auth = AuthPage(driver, timeout=test_config.explicit_wait_seconds)
+    auth.wait_for_auth_screen()
+
+    before_token = [u for u in get_performance_resource_urls(driver) if "/auth/v1/token" in u]
+
+    auth.enter_credentials("bad", "")
+    auth.submit()
+    assert "Please enter a valid email address." in auth.get_error_text()
+
+    # Edit email to valid format while leaving password blank, then re-submit
+    auth.clear_and_type_testid(AuthPage.EMAIL_INPUT, "valid@example.com")
+    auth.submit()
+    assert "Please enter your password." in auth.get_error_text()
+
+    after_token = [u for u in get_performance_resource_urls(driver) if "/auth/v1/token" in u]
+    assert len(after_token) == len(before_token), "Unexpected /auth/v1/token request fired."
+
+
+@pytest.mark.live_prod_readonly
+@pytest.mark.requires_qa_auth
+@pytest.mark.case_id("BA-7G-AUTH-004")
+def test_ba_7g_auth_004_submit_disabled_loading_state_during_login(
+    driver: WebDriver,
+    test_config: TestConfig,
+    qa_credentials: tuple[str, str],
+) -> None:
+    """BA-7G-AUTH-004: auth-submit enters disabled/loading state while signIn is in flight."""
+    email, password = qa_credentials
+    driver.get(test_config.base_url)
+    auth = AuthPage(driver, timeout=test_config.explicit_wait_seconds)
+    auth.wait_for_auth_screen()
+    auth.enter_credentials(email, password)
+
+    # Observe DOM transitions on auth-submit deterministically without arbitrary sleeps
+    driver.execute_script(
+        """
+        window.__baSubmitState = { disabledSeen: false, loadingSeen: false };
+        const btn = document.querySelector('[data-testid="auth-submit"]');
+        if (btn) {
+          const check = () => {
+            if (btn.getAttribute('aria-disabled') === 'true' || btn.disabled) {
+              window.__baSubmitState.disabledSeen = true;
+            }
+            if (btn.querySelector('[role="progressbar"]') || !/log in/i.test(btn.textContent || '')) {
+              window.__baSubmitState.loadingSeen = true;
+            }
+          };
+          const obs = new MutationObserver(check);
+          obs.observe(btn, { attributes: true, childList: true, subtree: true, characterData: true });
+          window.__baSubmitObs = obs;
+        }
+        """
+    )
+
+    auth.submit()
+    auth.wait_visible(AuthPage.SIGN_OUT_BUTTON)
+
+    observed = driver.execute_script(
+        """
+        if (window.__baSubmitObs) { window.__baSubmitObs.disconnect(); }
+        return window.__baSubmitState || { disabledSeen: false, loadingSeen: false };
+        """
+    )
+    assert observed["disabledSeen"] or observed["loadingSeen"], (
+        f"Expected auth-submit disabled or loading transition during login, observed: {observed}"
+    )
+    assert_zero_severe_console_errors(driver, test_config.secret_values())
+
+
+@pytest.mark.live_prod_readonly
+@pytest.mark.no_auth
+@pytest.mark.case_id("BA-7G-AUTH-005")
+def test_ba_7g_auth_005_empty_field_validation_login_and_signup(
+    driver: WebDriver,
+    test_config: TestConfig,
+) -> None:
+    """BA-7G-AUTH-005: Empty-field submit in both login and signup modes is rejected locally."""
+    driver.get(test_config.base_url)
+    auth = AuthPage(driver, timeout=test_config.explicit_wait_seconds)
+    auth.wait_for_auth_screen()
+
+    before_auth_reqs = [
+        u
+        for u in get_performance_resource_urls(driver)
+        if "/auth/v1/token" in u or "/auth/v1/signup" in u
+    ]
+
+    # Login mode with both fields empty
+    auth.submit()
+    assert "Please enter a valid email address." in auth.get_error_text()
+
+    # Signup mode with all three fields empty
+    auth.select_mode("signup")
+    auth.wait_visible(AuthPage.CONFIRM_PASSWORD_INPUT)
+    auth.submit()
+    assert "Please enter a valid email address." in auth.get_error_text()
+
+    after_auth_reqs = [
+        u
+        for u in get_performance_resource_urls(driver)
+        if "/auth/v1/token" in u or "/auth/v1/signup" in u
+    ]
+    assert len(after_auth_reqs) == len(before_auth_reqs), (
+        "Unexpected Supabase auth network call fired on empty-field submit."
+    )
+
+
+@pytest.mark.live_prod_readonly
+@pytest.mark.no_auth
+@pytest.mark.case_id("BA-7G-AUTHZ-001")
+def test_ba_7g_authz_001_direct_subpath_and_hash_access_gated_unauthenticated(
+    driver: WebDriver,
+    test_config: TestConfig,
+) -> None:
+    """BA-7G-AUTHZ-001: Direct unauthenticated access to tool subpaths/hashes stays gated to AuthScreen."""
+    base = test_config.base_url.rstrip("/") + "/"
+    auth = AuthPage(driver, timeout=test_config.explicit_wait_seconds)
+
+    for url in (f"{base}gc-content", f"{base}#docking"):
+        driver.get(url)
+        auth.wait_for_document_ready()
+        auth.wait_for_auth_screen()
+        assert not auth.is_visible(NavigationPage.TAB_BAR, timeout=1.5)
+        assert not auth.is_visible(AuthPage.SIGN_OUT_BUTTON, timeout=1.5)
+
+    assert_zero_severe_console_errors(driver, test_config.secret_values())
+
+
+@pytest.mark.live_prod_readonly
+@pytest.mark.requires_qa_auth
+@pytest.mark.case_id("BA-7G-AUTHZ-002")
+def test_ba_7g_authz_002_dashboard_inaccessible_after_signout_back_and_subpath(
+    authenticated_session: tuple[WebDriver, AuthPage, NavigationPage],
+    test_config: TestConfig,
+) -> None:
+    """BA-7G-AUTHZ-002: Signed-out user cannot regain dashboard via browser back or direct subpath."""
+    driver, auth, nav = authenticated_session
+    base = test_config.base_url.rstrip("/") + "/"
+
+    auth.sign_out(accept_confirm=True)
+    assert not nav.is_visible(NavigationPage.TAB_BAR, timeout=1.5)
+
+    # Direct tool subpath visit after sign-out remains gated (also establishes in-app history entry)
+    driver.get(f"{base}docking")
+    auth.wait_for_document_ready()
+    auth.wait_for_auth_screen()
+    assert not nav.is_visible(NavigationPage.TAB_BAR, timeout=1.5)
+    assert not auth.is_visible(AuthPage.SIGN_OUT_BUTTON, timeout=1.5)
+
+    # Browser back to root page must not restore protected dashboard
+    driver.back()
+    auth.wait_for_document_ready()
+    auth.wait_for_auth_screen()
+    assert not nav.is_visible(NavigationPage.TAB_BAR, timeout=1.5)
+    assert not auth.is_visible(AuthPage.SIGN_OUT_BUTTON, timeout=1.5)
+
+
+@pytest.mark.live_prod_readonly
+@pytest.mark.requires_qa_auth
+@pytest.mark.case_id("BA-7G-SESS-003")
+def test_ba_7g_sess_003_session_storage_hygiene_no_plaintext_secrets(
+    driver: WebDriver,
+    test_config: TestConfig,
+    qa_credentials: tuple[str, str],
+) -> None:
+    """BA-7G-SESS-003: Browser storage has no pre-login token and never stores plaintext password/service_role."""
+    email, password = qa_credentials
+    driver.get(test_config.base_url)
+    auth = AuthPage(driver, timeout=test_config.explicit_wait_seconds)
+    auth.wait_for_auth_screen()
+
+    pre_tokens = driver.execute_script(
+        "return Object.keys(window.localStorage).filter(k => /^sb-.*-auth-token$/.test(k));"
+    )
+    assert pre_tokens == [], f"Unexpected auth token present before login: {pre_tokens}"
+
+    auth.login(email, password)
+    auth.wait_visible(AuthPage.SIGN_OUT_BUTTON)
+
+    # Inspect storage in-browser and return booleans/key names only (never echo secret values)
+    hygiene = driver.execute_script(
+        """
+        const secretPw = arguments[0] || '';
+        const checkStore = (store) => {
+          let hasPw = false;
+          let hasServiceRole = false;
+          const suspiciousKeys = [];
+          for (let i = 0; i < store.length; i++) {
+            const k = store.key(i) || '';
+            const v = store.getItem(k) || '';
+            if (secretPw && (k.includes(secretPw) || v.includes(secretPw))) hasPw = true;
+            if (/service_role/i.test(k) || /service_role/i.test(v)) hasServiceRole = true;
+            if (/password|passwd|secret_key/i.test(k)) suspiciousKeys.push(k);
+          }
+          return { hasPw, hasServiceRole, suspiciousKeys };
+        };
+        const sbKeys = Object.keys(window.localStorage).filter(k => /^sb-.*-auth-token$/.test(k));
+        return {
+          sbTokenCount: sbKeys.length,
+          local: checkStore(window.localStorage),
+          session: checkStore(window.sessionStorage),
+        };
+        """,
+        password,
+    )
+    assert hygiene["sbTokenCount"] >= 1, "Expected Supabase auth token in localStorage while signed in."
+    assert not hygiene["local"]["hasPw"], "Plaintext QA password detected in localStorage."
+    assert not hygiene["session"]["hasPw"], "Plaintext QA password detected in sessionStorage."
+    assert not hygiene["local"]["hasServiceRole"], "service_role marker detected in localStorage."
+    assert not hygiene["session"]["hasServiceRole"], "service_role marker detected in sessionStorage."
+    assert hygiene["local"]["suspiciousKeys"] == [], f"Suspicious localStorage keys: {hygiene['local']['suspiciousKeys']}"
+    assert hygiene["session"]["suspiciousKeys"] == [], f"Suspicious sessionStorage keys: {hygiene['session']['suspiciousKeys']}"
+    assert_zero_severe_console_errors(driver, test_config.secret_values())
