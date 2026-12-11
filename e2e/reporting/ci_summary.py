@@ -53,7 +53,7 @@ def build_combined_ci_summary(
     no_auth_artifact_name: str = "bioanalyzer-e2e-reports-no-auth",
     auth_artifact_name: str = "bioanalyzer-e2e-reports-authenticated",
     artifact_retention_days: int = 30,
-    expected_total_live_cases: int = 46,
+    expected_total_live_cases: int = 72,
     generated_at_utc: Optional[str] = None,
     secrets: Iterable[str] = (),
 ) -> str:
