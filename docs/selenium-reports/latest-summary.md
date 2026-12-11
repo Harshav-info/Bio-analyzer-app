@@ -1,14 +1,14 @@
 # BioAnalyzer — Latest Live Selenium E2E Summary
 
-- **Execution Date (UTC):** `2026-12-11` (`2026-12-11T19:03:37Z`)
-- **Workflow:** `bioanalyzer-pages-e2e.yml` — **Run #22** (attempt `1`, [`48851392082`](https://github.com/Harshav-info/Bio-analyzer-app/actions/runs/48851392082))
+- **Execution Date (UTC):** `2026-12-11` (`2026-12-11T19:59:11Z`)
+- **Workflow:** `bioanalyzer-pages-e2e.yml` — **Run #23** (attempt `1`, [`48862398448`](https://github.com/Harshav-info/Bio-analyzer-app/actions/runs/48862398448))
 - **Branch:** `feat/selenium-e2e-framework`
-- **Commit:** `db667b15ebf95573663b65850902e7ec5ad763ea` (`db667b1`)
+- **Commit:** `df17f5253fc07561382e04d0ae99d5417900d8f5` (`df17f52`)
 - **Deployment URL:** https://harshav-info.github.io/Bio-analyzer-app/
 - **Report Completeness:** `COMPLETE`
 - **Gate Verdict:** `APPROVED`
-- **Archived Run Summary:** [`history/2026-12-11_run-22/summary.md`](./history/2026-12-11_run-22/summary.md)
-- **Machine-Readable Metrics:** [`history/2026-12-11_run-22/metrics.json`](./history/2026-12-11_run-22/metrics.json)
+- **Archived Run Summary:** [`history/2026-12-11_run-23/summary.md`](./history/2026-12-11_run-23/summary.md)
+- **Machine-Readable Metrics:** [`history/2026-12-11_run-23/metrics.json`](./history/2026-12-11_run-23/metrics.json)
 
 ## Combined Execution Metrics
 
@@ -29,5 +29,5 @@
 
 ## Archived Suite Reports
 
-- **Authenticated (`requires_qa_auth`)** (`success`): [HTML Report](./history/2026-12-11_run-22/authenticated/report.html) · [Automation Excel](./history/2026-12-11_run-22/authenticated/Automation_Test_Report.xlsx) · [Summary Excel](./history/2026-12-11_run-22/authenticated/Summary_Report.xlsx)
-- **Unauthenticated (`no_auth`)** (`success`): [HTML Report](./history/2026-12-11_run-22/unauthenticated/report.html) · [Automation Excel](./history/2026-12-11_run-22/unauthenticated/Automation_Test_Report.xlsx) · [Summary Excel](./history/2026-12-11_run-22/unauthenticated/Summary_Report.xlsx)
+- **Authenticated (`requires_qa_auth`)** (`success`): [HTML Report](./history/2026-12-11_run-23/authenticated/report.html) · [Automation Excel](./history/2026-12-11_run-23/authenticated/Automation_Test_Report.xlsx) · [Summary Excel](./history/2026-12-11_run-23/authenticated/Summary_Report.xlsx)
+- **Unauthenticated (`no_auth`)** (`success`): [HTML Report](./history/2026-12-11_run-23/unauthenticated/report.html) · [Automation Excel](./history/2026-12-11_run-23/unauthenticated/Automation_Test_Report.xlsx) · [Summary Excel](./history/2026-12-11_run-23/unauthenticated/Summary_Report.xlsx)
