@@ -4654,21 +4654,23 @@ function HomeScreen() {
       {/* Dropdown Menu */}
       {dropdownOpen && (
         <View testID="nav-advanced-menu" style={styles.dropdown}>
-          <Text style={styles.dropdownTitle}>ADVANCED TOOLS</Text>
-          {ADVANCED_TABS.map(t => (
-            <TouchableOpacity key={t.key}
-              testID={t.testID}
-              style={[styles.dropdownItem, tab === t.key && styles.dropdownItemActive]}
-              onPress={() => { setTab(t.key as ToolKey); setDropdownOpen(false); }}
-              activeOpacity={0.8}>
-              <Text style={styles.dropdownIcon}>{t.icon}</Text>
-              <Text style={[styles.dropdownLabel, tab === t.key && { color: C.accent }]}>{t.label}</Text>
-              {tab === t.key && <Text style={{ color: C.accent, fontSize: 12 }}>✓</Text>}
+          <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
+            <Text style={styles.dropdownTitle}>ADVANCED TOOLS</Text>
+            {ADVANCED_TABS.map(t => (
+              <TouchableOpacity key={t.key}
+                testID={t.testID}
+                style={[styles.dropdownItem, tab === t.key && styles.dropdownItemActive]}
+                onPress={() => { setTab(t.key as ToolKey); setDropdownOpen(false); }}
+                activeOpacity={0.8}>
+                <Text style={styles.dropdownIcon}>{t.icon}</Text>
+                <Text style={[styles.dropdownLabel, tab === t.key && { color: C.accent }]}>{t.label}</Text>
+                {tab === t.key && <Text style={{ color: C.accent, fontSize: 12 }}>✓</Text>}
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity testID="nav-advanced-close" onPress={() => setDropdownOpen(false)} style={styles.dropdownClose}>
+              <Text style={styles.dropdownCloseTxt}>Close ✕</Text>
             </TouchableOpacity>
-          ))}
-          <TouchableOpacity testID="nav-advanced-close" onPress={() => setDropdownOpen(false)} style={styles.dropdownClose}>
-            <Text style={styles.dropdownCloseTxt}>Close ✕</Text>
-          </TouchableOpacity>
+          </ScrollView>
         </View>
       )}
 
@@ -4853,7 +4855,7 @@ const styles = StyleSheet.create({
   chatHeader: { flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: C.border },
   chatTitle: { fontSize: 16, fontWeight: '700', color: C.white },
   chatSubtitle: { fontSize: 10, color: C.muted, letterSpacing: 1 },
-  chatClose: { padding: 4 },
+  chatClose: { padding: 4, minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' },
   chatMsgs: { maxHeight: 340 },
   msgRow: { marginBottom: 8 },
   msgRowUser: { alignItems: 'flex-end' },
@@ -4873,18 +4875,18 @@ const styles = StyleSheet.create({
   advBtnTxt: { fontSize: 11, color: C.accent, fontWeight: '700' },
   advBtnArrow: { fontSize: 9, color: C.accent, marginLeft: 2 },
   dropdown: {
-    position: 'absolute', top: 110, right: 12, left: 12, backgroundColor: C.surface,
+    position: 'absolute', top: 96, right: 12, left: 12, maxHeight: '72%' as any, backgroundColor: C.surface,
     borderWidth: 1, borderColor: C.borderBright, borderRadius: 14, zIndex: 999,
     shadowColor: C.accent, shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 4 },
-    elevation: 20, paddingVertical: 8
+    elevation: 20, paddingVertical: 6
   },
   dropdownTitle: {
     fontSize: 9, color: C.muted, fontWeight: '700', letterSpacing: 2,
-    paddingHorizontal: 16, paddingVertical: 8
+    paddingHorizontal: 16, paddingVertical: 6
   },
   dropdownItem: {
     flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16,
-    paddingVertical: 14, borderRadius: 8, marginHorizontal: 6
+    paddingVertical: 10, borderRadius: 8, marginHorizontal: 6
   },
   dropdownItemActive: { backgroundColor: C.accentDim },
   dropdownIcon: { fontSize: 20 },

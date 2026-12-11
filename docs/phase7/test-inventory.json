@@ -4,28 +4,29 @@
     "tool_cases": 211,
     "platform_cases": 128,
     "by_category": {
-      "Scientific Correctness": 80,
+      "Scientific Correctness": 75,
       "Input Validation": 43,
       "Empty & Error States": 8,
       "Performance": 20,
       "Functional UI": 25,
-      "File Upload & Download": 12,
+      "File Upload & Download": 11,
       "Backend Scientific": 16,
-      "Security": 16,
+      "Security": 13,
       "API Integration": 10,
       "Authentication": 17,
       "Persistence & Isolation": 8,
       "Responsive & Browser": 11,
       "Mobile Regression": 6,
       "Accessibility": 11,
-      "Deployment Smoke": 6,
+      "Deployment Smoke": 5,
       "Authorization": 2,
       "Session Management": 1,
       "Navigation": 12,
       "Forms": 12,
       "Error Handling": 6,
       "CRUD Operations": 3,
-      "UI Validation": 14
+      "UI Validation": 14,
+      "Regression": 10
     },
     "by_tool_or_feature": {
       "GC Content": 17,
@@ -6474,7 +6475,7 @@
     },
     {
       "test_id": "BA-7G-REG-001",
-      "category": "Deployment Smoke",
+      "category": "Regression",
       "tool_or_feature": "Live URL & Asset Hash Verification",
       "description": "Deployed GitHub Pages favicon.svg resolves under base path with HTTP 200 and valid SVG markup",
       "preconditions": "Authenticated QA session on BASE_URL",
@@ -6493,7 +6494,7 @@
     },
     {
       "test_id": "BA-7G-REG-002",
-      "category": "Scientific Correctness",
+      "category": "Regression",
       "tool_or_feature": "Molecular Weight",
       "description": "Molecular Weight computes complementary strand dsDNA MW != 2*ssDNA for poly-A (AAAA)",
       "preconditions": "Authenticated QA session on Molecular Weight tab",
@@ -6512,7 +6513,7 @@
     },
     {
       "test_id": "BA-7G-REG-003",
-      "category": "Scientific Correctness",
+      "category": "Regression",
       "tool_or_feature": "ORF Finder",
       "description": "ORF Finder detects reverse-strand -1 frame ORF on TTAAGCCAT with exact 1-9 coordinates and MA protein",
       "preconditions": "Authenticated QA session on ORF Finder tab",
@@ -6531,7 +6532,7 @@
     },
     {
       "test_id": "BA-7G-REG-004",
-      "category": "Scientific Correctness",
+      "category": "Regression",
       "tool_or_feature": "Motif Finder",
       "description": "Motif Finder detects overlapping hits on tandem repeat CGCGCG for custom pattern CGCG",
       "preconditions": "Authenticated QA session on Motif Finder tab",
@@ -6550,7 +6551,7 @@
     },
     {
       "test_id": "BA-7G-REG-005",
-      "category": "Scientific Correctness",
+      "category": "Regression",
       "tool_or_feature": "Restriction Enzymes",
       "description": "Restriction Enzymes reports exact multi-occurrence site and cut positions for repeated EcoRI sites",
       "preconditions": "Authenticated QA session on Restriction Enzymes tab",
@@ -6569,7 +6570,7 @@
     },
     {
       "test_id": "BA-7G-REG-006",
-      "category": "Scientific Correctness",
+      "category": "Regression",
       "tool_or_feature": "Phylogenetic Tree",
       "description": "Phylogenetic Tree renders balanced 3-taxa UPGMA Newick and 0.00 diagonal distance matrix",
       "preconditions": "Authenticated QA session on Phylogenetic Tree tab",
@@ -6588,7 +6589,7 @@
     },
     {
       "test_id": "BA-7G-REG-007",
-      "category": "File Upload & Download",
+      "category": "Regression",
       "tool_or_feature": "File Export (Web)",
       "description": "Reverse Complement TXT export downloads reverse_complement.txt with exact Original and Reverse Complement",
       "preconditions": "Authenticated QA session with download-enabled Chrome driver",
@@ -6607,7 +6608,7 @@
     },
     {
       "test_id": "BA-7G-REG-008",
-      "category": "Security",
+      "category": "Regression",
       "tool_or_feature": "XSS Escaping (Live Web)",
       "description": "HTML/JS injection payload in Phylogenetic Tree label is escaped and never executes",
       "preconditions": "Authenticated QA session on Phylogenetic Tree tab",
@@ -6626,7 +6627,7 @@
     },
     {
       "test_id": "BA-7G-REG-009",
-      "category": "Security",
+      "category": "Regression",
       "tool_or_feature": "Bundle Secret Scan",
       "description": "Authenticated live DOM and resource entries contain zero AI provider calls or leaked key prefixes",
       "preconditions": "Authenticated QA session on BASE_URL",
@@ -6645,7 +6646,7 @@
     },
     {
       "test_id": "BA-7G-REG-010",
-      "category": "Security",
+      "category": "Regression",
       "tool_or_feature": "HTTPS Mixed-Content Hygiene",
       "description": "Authenticated workspace retains dark theme luminance < 0.2 and loads zero insecure http:// resources",
       "preconditions": "Authenticated QA session on BASE_URL",
