@@ -62,14 +62,14 @@ def _make_full_38_results(
 class TestPhase7B5Reporting:
     def test_01_full_38_case_accounting_partial_and_flaky_not_measured(self, tmp_path: Path):
         inv = load_approved_live_selenium_inventory()
-        assert len(inv) == 109
+        assert len(inv) == 135
         results = _make_full_38_results(inv)
 
         report = build_canonical_report(
             executed_results=results,
             inventory=inv,
             scheduled_ids=inv.keys(),
-            collected_count=109,
+            collected_count=135,
             deselected_count=35,
             target_host="harshav-info.github.io",
             retries_enabled=False,
@@ -77,17 +77,17 @@ class TestPhase7B5Reporting:
 
         s = report["summary"]
         r = report["reconciliation"]
-        assert r["inventory_target_total"] == 109
-        assert r["scheduled"] == 109
-        assert r["collected"] == 109
-        assert r["executed"] == 109
+        assert r["inventory_target_total"] == 135
+        assert r["scheduled"] == 135
+        assert r["collected"] == 135
+        assert r["executed"] == 135
         assert r["deselected"] == 35
         assert r["missing_or_uncollected"] == []
 
         # Exact Phase 7A additive invariant & worked example
-        assert s["n_scheduled"] == 109
-        assert s["passed"] == 109
-        assert s["passed_full"] == 106
+        assert s["n_scheduled"] == 135
+        assert s["passed"] == 135
+        assert s["passed_full"] == 132
         assert s["passed_partial_coverage"] == 3
         assert (
             s["passed"]
@@ -138,7 +138,7 @@ class TestPhase7B5Reporting:
             "Documented Limitations",
             "Evidence Index",
         ]
-        assert wb["Test Results"].max_row == 110  # 1 header + 109 cases
+        assert wb["Test Results"].max_row == 136  # 1 header + 135 cases
         assert wb["Documented Limitations"].max_row == 4  # 1 header + 3 partial cases
 
     def test_02_failing_partial_case_is_classified_as_failure_not_partial(self):
@@ -183,11 +183,11 @@ class TestPhase7B5Reporting:
             executed_results=results,
             inventory=inv,
             scheduled_ids=inv.keys(),
-            collected_count=109,
+            collected_count=135,
         )
         s = report["summary"]
         assert s["failed_infra"] == 1
-        assert s["overall_pass_pct"] == round((108 / 109) * 100.0, 2)  # 99.08% >= 95%
+        assert s["overall_pass_pct"] == round((134 / 135) * 100.0, 2)  # 99.26% >= 95%
         assert s["critical_fail_pct"] == 0.0
         assert s["gate_verdict"] == "INCONCLUSIVE / INFRA_FAIL"
 
@@ -206,7 +206,7 @@ class TestPhase7B5Reporting:
         r = report["reconciliation"]
         s = report["summary"]
         assert r["missing_or_uncollected"] == ["BA-AUTH-001", "BA-GC-011"]
-        assert s["n_scheduled"] == 109
+        assert s["n_scheduled"] == 135
         assert s["blocked"] == 2
         assert s["critical_nonpass"] == 1
         assert s["gate_verdict"] == "FAIL"
@@ -659,11 +659,11 @@ class TestPhase7B5Reporting:
         collector.record_collection(
             [fake_item], marker_expr="live_prod_readonly and requires_qa_auth"
         )
-        assert len(collector.scheduled_ids) == 98
+        assert len(collector.scheduled_ids) == 124
         report = collector.finalize_report_data()
-        assert report["reconciliation"]["scheduled"] == 98
-        assert len(report["reconciliation"]["missing_or_uncollected"]) == 98
-        assert report["summary"]["blocked"] == 98
+        assert report["reconciliation"]["scheduled"] == 124
+        assert len(report["reconciliation"]["missing_or_uncollected"]) == 124
+        assert report["summary"]["blocked"] == 124
         assert report["summary"]["gate_verdict"] == "FAIL"
 
     def test_14_empty_scheduled_set_fails_and_repeated_generation_is_idempotent(self, tmp_path: Path):
@@ -695,7 +695,7 @@ class TestPhase7B5Reporting:
         assert second["json"].read_text(encoding="utf-8") == json_1
         assert second["markdown"].read_text(encoding="utf-8") == md_1
         wb = load_workbook(second["xlsx"])
-        assert wb["Test Results"].max_row == 110
+        assert wb["Test Results"].max_row == 136
 
     def test_15_secret_redaction_in_target_host_nodeid_and_test_name(self, tmp_path: Path):
         inv = load_approved_live_selenium_inventory()
@@ -765,14 +765,14 @@ class TestPhase7E1ReportingParity:
             "Failure Reason",
         ):
             assert required_col in headers
-        assert wb_main["Executed Test Cases"].max_row == 110
-        assert wb_main["Passed Tests"].max_row == 110
+        assert wb_main["Executed Test Cases"].max_row == 136
+        assert wb_main["Passed Tests"].max_row == 136
         assert wb_main["Failed Tests"].max_row == 1
         assert wb_main["Skipped Tests"].max_row == 1
         assert wb_main["Defect Summary"].max_row == 1
 
         wb_pass = load_workbook(paths["passed_xlsx"])
-        assert wb_pass["Passed Tests"].max_row == 110
+        assert wb_pass["Passed Tests"].max_row == 136
 
         wb_fail = load_workbook(paths["failed_xlsx"])
         assert wb_fail["Failed Tests"].max_row == 1
@@ -780,8 +780,8 @@ class TestPhase7E1ReportingParity:
         wb_sum = load_workbook(paths["summary_xlsx"])
         assert wb_sum.sheetnames == ["Execution Summary", "Module Statistics"]
         metrics = {row[0].value: row[1].value for row in wb_sum["Execution Summary"].iter_rows(min_row=2)}
-        assert metrics["Total Scheduled"] == 109
-        assert metrics["Passed (Total)"] == 109
+        assert metrics["Total Scheduled"] == 135
+        assert metrics["Passed (Total)"] == 135
         assert metrics["Failed (Total)"] == 0
         assert metrics["Pass Percentage"] == "100.0%"
         assert wb_sum["Module Statistics"].max_row > 2
@@ -813,8 +813,8 @@ class TestPhase7E1ReportingParity:
         paths = generate_all_reports(report, tmp_path)
 
         wb_main = load_workbook(paths["automation_report_xlsx"])
-        assert wb_main["Executed Test Cases"].max_row == 110
-        assert wb_main["Passed Tests"].max_row == 106  # 105 passed + header
+        assert wb_main["Executed Test Cases"].max_row == 136
+        assert wb_main["Passed Tests"].max_row == 132  # 131 passed + header
         assert wb_main["Failed Tests"].max_row == 3   # 2 failed + header
         assert wb_main["Skipped Tests"].max_row == 2  # 1 skipped + header
         assert wb_main["Defect Summary"].max_row == 4  # 2 failed + 1 blocked + header
@@ -825,7 +825,7 @@ class TestPhase7E1ReportingParity:
         assert failed_ids == [results[0].case_id, results[1].case_id]
 
         wb_pass = load_workbook(paths["passed_xlsx"])
-        assert wb_pass["Passed Tests"].max_row == 106
+        assert wb_pass["Passed Tests"].max_row == 132
 
     def test_18_excel_empty_collections_and_missing_optional_fields(self, tmp_path: Path):
         inv = load_approved_live_selenium_inventory()
@@ -908,7 +908,7 @@ class TestPhase7E1ReportingParity:
             cid for cid, e in inv.items() if str(e.get("requires_qa_account_or_data", "")).lower() == "none"
         )
         auth_ids = sorted(set(inv.keys()) - set(no_auth_ids))
-        assert len(no_auth_ids) == 11 and len(auth_ids) == 98
+        assert len(no_auth_ids) == 11 and len(auth_ids) == 124
 
         all_res = {r.case_id: r for r in _make_full_38_results(inv)}
         no_auth_rep = build_canonical_report(
@@ -923,7 +923,7 @@ class TestPhase7E1ReportingParity:
             executed_results=[all_res[c] for c in auth_ids],
             inventory=inv,
             scheduled_ids=auth_ids,
-            collected_count=98,
+            collected_count=124,
             generated_at_utc="2026-12-11T12:01:00Z",
         )
         auth_rep["results"].append(no_auth_rep["results"][0])
@@ -939,14 +939,14 @@ class TestPhase7E1ReportingParity:
             run_url="https://github.com/Harshav-info/Bio-analyzer-app/actions/runs/999",
             generated_at_utc="2026-12-11T12:02:00Z",
         )
-        assert "| Total Live Test Cases | 109 |" in md
-        assert "| Executed | 109 |" in md
-        assert "| Passed (Clean) | 109 |" in md
+        assert "| Total Live Test Cases | 135 |" in md
+        assert "| Executed | 135 |" in md
+        assert "| Passed (Clean) | 135 |" in md
         assert "| Flaky (Recovered on Retry) | 0 |" in md
-        assert "| Full Coverage (`PASS`) | 106 |" in md
+        assert "| Full Coverage (`PASS`) | 132 |" in md
         assert "| Partial Coverage (`PARTIAL`) | 3 |" in md
-        assert "| Pass Percentage (of 109 total live cases) | 100.0% |" in md
-        assert "COMPLETE (109/109 live cases accounted)" in md
+        assert "| Pass Percentage (of 135 total live cases) | 100.0% |" in md
+        assert "COMPLETE (135/135 live cases accounted)" in md
         assert "30-day retention" in md
 
     def test_21_combined_ci_summary_handles_missing_suite_and_escapes_markdown_and_secrets(self):
@@ -982,7 +982,7 @@ class TestPhase7E1ReportingParity:
             generated_at_utc="2026-12-11T12:02:00Z",
         )
         assert "INCOMPLETE (missing suite report)" in md
-        assert "| Pass Percentage (of 109 total live cases) | 100.0% |" not in md
+        assert "| Pass Percentage (of 135 total live cases) | 100.0% |" not in md
         assert "| Failed (`failed_app` + `failed_infra`) | 1 (1 app / 0 infra) |" in md
         assert secret not in md
         assert "<script>" not in md
@@ -1198,10 +1198,10 @@ class TestPhase7F3RetryAndFlakyReporting:
         assert "FLAKY" in html_txt
 
         wb_auto = load_workbook(paths["automation_report_xlsx"])
-        assert wb_auto["Passed Tests"].max_row == 109  # 108 clean passes + header (flaky excluded!)
+        assert wb_auto["Passed Tests"].max_row == 135  # 134 clean passes + header (flaky excluded!)
         assert wb_auto["Defect Summary"].max_row == 2  # 1 flaky triage entry + header
         wb_pass = load_workbook(paths["passed_xlsx"])
-        assert wb_pass["Passed Tests"].max_row == 109
+        assert wb_pass["Passed Tests"].max_row == 135
 
         wb_sum = load_workbook(paths["summary_xlsx"])
         sum_map = {r[0].value: r[1].value for r in wb_sum["Execution Summary"].iter_rows(min_row=2)}
@@ -1217,9 +1217,9 @@ class TestPhase7F3RetryAndFlakyReporting:
             no_auth_job_status="success",
             auth_job_status="success",
         )
-        assert "| Passed (Clean) | 108 |" in ci_md
+        assert "| Passed (Clean) | 134 |" in ci_md
         assert "| Flaky (Recovered on Retry) | 1 |" in ci_md
-        assert "`0.92%` (`MEASURED`; 1 flaky)" in ci_md
+        assert "`0.74%` (`MEASURED`; 1 flaky)" in ci_md
         assert "### Flaky Recoveries (Passed on Retry)" in ci_md
         assert "transient flicker" in ci_md
 
@@ -1244,7 +1244,7 @@ class TestPhase7F3RetryAndFlakyReporting:
 
         paths = generate_all_reports(legacy, tmp_path)
         wb_auto = load_workbook(paths["automation_report_xlsx"])
-        assert wb_auto["Executed Test Cases"].max_row == 110
+        assert wb_auto["Executed Test Cases"].max_row == 136
         md = build_combined_ci_summary(
             no_auth_report=legacy,
             auth_report=legacy,
@@ -1653,7 +1653,7 @@ class TestPhase7F4HistoricalArchiving:
         assert not (run_dir / "authenticated" / "logs").exists()
 
         metrics = json.loads((run_dir / "metrics.json").read_text(encoding="utf-8"))
-        assert metrics["metrics"]["passed"] == 108
+        assert metrics["metrics"]["passed"] == 134
         assert metrics["metrics"]["flaky"] == 1
         assert metrics["metrics"]["flaky_measurement_status"] == "MEASURED"
 
@@ -1712,7 +1712,7 @@ class TestPhase7F4HistoricalArchiving:
         )
         assert r2["completeness"] == "INCOMPLETE"
         m2 = json.loads((root / "history" / "2026-12-12_run-11" / "metrics.json").read_text(encoding="utf-8"))
-        assert m2["metrics"]["executed"] == 98
+        assert m2["metrics"]["executed"] == 124
         assert m2["suites"]["unauthenticated"]["present"] is False
 
         # Neither suite provides results -> NO_REPORTS_AVAILABLE without fabricating metrics
