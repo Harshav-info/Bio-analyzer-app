@@ -121,8 +121,8 @@
       "false": 16
     },
     "by_test_status": {
-      "Implemented and executed": 60,
-      "Planned": 230,
+      "Implemented and executed": 98,
+      "Planned": 192,
       "Manual and not yet performed": 13,
       "Implemented but environment-gated": 36
     },
@@ -165,9 +165,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-GC-003",
@@ -184,9 +185,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-GC-004",
@@ -203,9 +205,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-GC-005",
@@ -222,9 +225,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-GC-006",
@@ -241,9 +245,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-GC-007",
@@ -260,9 +265,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-GC-008",
@@ -279,9 +285,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-GC-009",
@@ -298,9 +305,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-GC-010",
@@ -317,9 +325,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-GC-011",
@@ -374,9 +383,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-RC-003",
@@ -393,9 +403,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-RC-004",
@@ -412,9 +423,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-RC-005",
@@ -431,9 +443,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-RC-006",
@@ -450,9 +463,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-RC-007",
@@ -526,9 +540,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-TR-003",
@@ -545,9 +560,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-TR-004",
@@ -564,9 +580,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-TR-005",
@@ -583,9 +600,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-TR-006",
@@ -602,9 +620,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-TR-007",
@@ -621,9 +640,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-TR-008",
@@ -640,9 +660,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-TR-009",
@@ -659,9 +680,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-TR-010",
@@ -716,9 +738,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-AL-003",
@@ -735,9 +758,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-AL-004",
@@ -754,9 +778,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-AL-005",
@@ -773,9 +798,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-AL-006",
@@ -792,9 +818,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-AL-007",
@@ -811,9 +838,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-AL-008",
@@ -830,9 +858,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-AL-009",
@@ -849,9 +878,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-AL-010",
@@ -868,9 +898,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-AL-011",
@@ -925,9 +956,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-RE-003",
@@ -944,9 +976,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-RE-004",
@@ -963,9 +996,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-RE-005",
@@ -982,9 +1016,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-RE-006",
@@ -1001,9 +1036,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-RE-007",
@@ -1020,9 +1056,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-RE-008",
@@ -1039,9 +1076,10 @@
       "execution_target": "ci_offline",
       "safe_for_production": true,
       "requires_qa_account_or_data": "None",
-      "test_status": "Planned",
-      "implemented_in": null,
-      "requires_scientific_review": false
+      "test_status": "Implemented and executed",
+      "implemented_in": "expo/validate-core-sequence-offline.mjs",
+      "requires_scientific_review": false,
+      "classification": "OFFLINE_ONLY"
     },
     {
       "test_id": "BA-RE-009",

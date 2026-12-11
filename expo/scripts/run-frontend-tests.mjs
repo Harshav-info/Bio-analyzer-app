@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 
 const SUITES = [
   'validate-all-15-tools.mjs',
+  'validate-core-sequence-offline.mjs',
   'validate-orf-six-frame.mjs',
   'validate-primer-designer.mjs',
   'validate-mutant-viewer-integration.mjs',
