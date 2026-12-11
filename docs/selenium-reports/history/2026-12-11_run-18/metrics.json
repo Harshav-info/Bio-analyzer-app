@@ -1,0 +1,89 @@
+{
+  "schema_version": "1.0.0",
+  "run_key": "2026-12-11_run-18",
+  "date_utc": "2026-12-11",
+  "generated_at_utc": "2026-12-11T18:25:23Z",
+  "run_number": 18,
+  "run_id": "48845388116",
+  "run_attempt": 1,
+  "run_url": "https://github.com/Harshav-info/Bio-analyzer-app/actions/runs/48845388116",
+  "commit_sha": "b166de63ca16441b4958ee1d6ea4ee53874cab00",
+  "branch": "feat/selenium-e2e-framework",
+  "deployment_url": "https://harshav-info.github.io/Bio-analyzer-app/",
+  "completeness": "COMPLETE",
+  "suites": {
+    "authenticated": {
+      "present": true,
+      "job_status": "failure",
+      "scheduled": 124,
+      "passed": 122,
+      "passed_full": 119,
+      "passed_partial": 3,
+      "flaky": 0,
+      "failed_app": 2,
+      "failed_infra": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "retries_enabled": true,
+      "flaky_measurement_status": "MEASURED",
+      "flaky_rate_pct": 0.0,
+      "gate_verdict": "APPROVED"
+    },
+    "unauthenticated": {
+      "present": true,
+      "job_status": "success",
+      "scheduled": 11,
+      "passed": 11,
+      "passed_full": 11,
+      "passed_partial": 0,
+      "flaky": 0,
+      "failed_app": 0,
+      "failed_infra": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "retries_enabled": true,
+      "flaky_measurement_status": "MEASURED",
+      "flaky_rate_pct": 0.0,
+      "gate_verdict": "APPROVED"
+    }
+  },
+  "metrics": {
+    "total_live": 135,
+    "executed": 135,
+    "passed": 133,
+    "passed_full": 130,
+    "passed_partial": 3,
+    "flaky": 0,
+    "failed_app": 2,
+    "failed_infra": 0,
+    "skipped": 0,
+    "blocked": 0,
+    "overall_pass_pct": 98.52,
+    "critical_total": 8,
+    "critical_nonpass": 0,
+    "critical_fail_pct": 0.0,
+    "duration_seconds": 397.65,
+    "flaky_measurement_status": "MEASURED",
+    "flaky_rate_pct": 0.0,
+    "gate_verdict": "APPROVED"
+  },
+  "flaky_cases": [],
+  "failed_cases": [
+    {
+      "case_id": "BA-7G-A11Y-005",
+      "module": "HelixBot Drawer",
+      "severity": "Medium",
+      "outcome": "failed_app",
+      "attempts": 2,
+      "failure_reason": "e2e/tests/test_a11y_resp_perf_regression.py:222: in test_ba_7g_a11y_005_helixbot_drawer_accessible_controls_and_focus_flow\n    assert rect[\"width\"] >= 24 and rect[\"height\"] >= 24, f\"Control {btn_id} too small: {rect}\"\nE   AssertionError: Co"
+    },
+    {
+      "case_id": "BA-7G-RESP-005",
+      "module": "Tablet & Mobile Web (768x1024, 390x844)",
+      "severity": "Medium",
+      "outcome": "failed_app",
+      "attempts": 2,
+      "failure_reason": "e2e/tests/test_a11y_resp_perf_regression.py:378: in test_ba_7g_resp_005_mobile_landscape_667x375_zero_overflow\n    nav.open_and_assert_visible(NavigationPage.NAV_PHYLOGENETIC_TREE, PhylogeneticTreePage.LABEL_INPUT)\ne2e/pages/navigation_page"
+    }
+  ]
+}
