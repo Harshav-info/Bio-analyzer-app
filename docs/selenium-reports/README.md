@@ -2,20 +2,23 @@
 
 This directory permanently archives verified, redacted **live read-only Selenium E2E** test reports produced by the [`bioanalyzer-pages-e2e.yml`](../../.github/workflows/bioanalyzer-pages-e2e.yml) GitHub Actions workflow against the deployed HTTPS GitHub Pages application (`https://harshav-info.github.io/Bio-analyzer-app/`).
 
-GitHub Actions workflow artifacts expire after 14 days. Archiving combined Markdown summaries and self-contained HTML reports here provides a durable, auditable execution record without storing secrets, credentials, screenshots, or binary artifacts in Git.
+GitHub Actions workflow artifacts expire after **30 days**. Archiving combined Markdown summaries, machine-readable `metrics.json`, self-contained HTML reports, and structured Excel summaries (`Automation_Test_Report.xlsx`, `Summary_Report.xlsx`) here provides a durable, auditable execution record without storing secrets, credentials, screenshots, or browser console logs in Git.
 
 ## Quick Links
 
+<!-- QUICK_LINKS_START -->
 - **Latest Verified Summary:** [`latest-summary.md`](./latest-summary.md)
-- **Run #4 Historical Summary (2026-12-11):** [`history/2026-12-11_run-4/summary.md`](./history/2026-12-11_run-4/summary.md)
-- **Run #4 Authenticated HTML Report (32 cases):** [`history/2026-12-11_run-4/authenticated/report.html`](./history/2026-12-11_run-4/authenticated/report.html) *(note: GitHub displays `.html` files as source; download or open locally for styled rendering)*
-- **Run #4 Unauthenticated HTML Report (6 cases):** [`history/2026-12-11_run-4/unauthenticated/report.html`](./history/2026-12-11_run-4/unauthenticated/report.html)
+- **Machine-Readable Run Index:** [`index.json`](./index.json)
+- **Latest Archived Run (`2026-12-11_run-4`):** [`history/2026-12-11_run-4/summary.md`](./history/2026-12-11_run-4/summary.md)
+<!-- QUICK_LINKS_END -->
 
 ## Execution History
 
-| Date (UTC) | Run | Commit | Executed | Passed | Full / Partial | Critical Fail | Flaky Rate | Summary | HTML Reports |
-| :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :--- | :--- |
-| 2026-12-11 | [#4 (`48774916381`)](https://github.com/Harshav-info/Bio-analyzer-app/actions/runs/48774916381) | `27d6174` | 38 | 38 (100%) | 35 / 3 | 0 / 8 (0.0%) | `NOT_MEASURED` | [`summary.md`](./history/2026-12-11_run-4/summary.md) | [Auth](./history/2026-12-11_run-4/authenticated/report.html) · [No-Auth](./history/2026-12-11_run-4/unauthenticated/report.html) |
+<!-- HISTORY_TABLE_START -->
+| Date (UTC) | Run | Commit | Completeness | Executed | Passed (Clean) | Flaky | Failed | Flaky Rate | Summary | Reports |
+| :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :--- |
+| 2026-12-11 | [#4 (`48774916381`)](https://github.com/Harshav-info/Bio-analyzer-app/actions/runs/48774916381) | `27d6174` | `COMPLETE` | 38 | 38 (100.0%) | 0 | 0 | `NOT_MEASURED` | [`summary.md`](./history/2026-12-11_run-4/summary.md) | [Auth HTML](./history/2026-12-11_run-4/authenticated/report.html) · [No-Auth HTML](./history/2026-12-11_run-4/unauthenticated/report.html) |
+<!-- HISTORY_TABLE_END -->
 
 ## Full vs. Partial Coverage
 
@@ -24,6 +27,7 @@ Per the approved Phase 7A/7B.5 reporting standard ([`docs/phase7/testing-archite
 - **Full coverage (`PASS`):** Every assertion defined in the approved `live_prod_readonly` inventory case was executed and verified end-to-end against the live HTTPS deployment.
 - **Partial coverage (`PARTIAL`):** The live Selenium test executed and passed all safe read-only assertions, while specific sub-behaviors (such as native OS file-picker uploads or backend compute endpoints forbidden in `live_prod_readonly` mode) are explicitly documented and covered by offline validation suites. Partial cases are counted once within `passed` (`passed_full + passed_partial_coverage == passed`) and are never reported as unqualified full coverage.
 
-## Flaky-Rate Qualification
+## Retry-Aware Flaky Reporting
 
-Automated retries are disabled (`retries_enabled: false`) in the current CI configuration. Consequently, flaky rate is reported as **`NOT_MEASURED`** (`flaky_rate_pct: null`) and the Phase 7A flaky-rate gate is **`NOT_EVALUATED`**—never reported as `0%` flaky.
+- Live Selenium CI jobs execute with controlled retries (`--reruns 1 --reruns-delay 2`), enabling **`MEASURED`** flaky-rate reporting (`flaky_rate_pct`). Tests that fail initially and pass on retry are classified separately as **`flaky`** (never hidden as clean passes).
+- Historical runs executed before retry support was enabled (such as Run #4, `retries_enabled: false`) preserve **`NOT_MEASURED`** (`flaky_rate_pct: null`) and **`NOT_EVALUATED`** for the Phase 7A flaky-rate gate—never retroactively rewritten as `0%`.

@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0.0",
+  "updated_at_utc": "2026-12-11T11:41:48Z",
+  "latest_run_key": "2026-12-11_run-4",
+  "runs": [
+    {
+      "run_key": "2026-12-11_run-4",
+      "date_utc": "2026-12-11",
+      "generated_at_utc": "2026-12-11T11:41:48Z",
+      "run_number": 4,
+      "run_id": "48774916381",
+      "run_attempt": 1,
+      "run_url": "https://github.com/Harshav-info/Bio-analyzer-app/actions/runs/48774916381",
+      "branch": "feat/selenium-e2e-framework",
+      "commit_sha": "27d6174fef9202d2b1e16b66aeaf342cd9147230",
+      "deployment_url": "https://harshav-info.github.io/Bio-analyzer-app/",
+      "completeness": "COMPLETE",
+      "total_live": 38,
+      "executed": 38,
+      "passed": 38,
+      "passed_full": 35,
+      "passed_partial": 3,
+      "flaky": 0,
+      "failed_app": 0,
+      "failed_infra": 0,
+      "skipped": 0,
+      "blocked": 0,
+      "overall_pass_pct": 100.0,
+      "critical_fail_pct": 0.0,
+      "flaky_measurement_status": "NOT_MEASURED",
+      "flaky_rate_pct": null,
+      "gate_verdict": "APPROVED",
+      "paths": {
+        "summary_md": "history/2026-12-11_run-4/summary.md",
+        "metrics_json": null,
+        "auth_html": "history/2026-12-11_run-4/authenticated/report.html",
+        "no_auth_html": "history/2026-12-11_run-4/unauthenticated/report.html",
+        "auth_automation_xlsx": null,
+        "auth_summary_xlsx": null,
+        "no_auth_automation_xlsx": null,
+        "no_auth_summary_xlsx": null
+      }
+    }
+  ]
+}
