@@ -1,0 +1,97 @@
+{
+  "schema_version": "1.0.0",
+  "test_name": "BioAnalyzer Baseline Load Test (100 VUs / 60s)",
+  "timestamp_utc": "2026-12-11T21:04:35.300Z",
+  "configuration": {
+    "target_base_url": "http://127.0.0.1:8000",
+    "stages": [
+      {"duration":"15s","target":100},
+      {"duration":"1m0s","target":100},
+      {"duration":"15s","target":0}
+    ],
+    "peak_vus": 100,
+    "sustained_seconds": 60,
+    "think_time_ms": 500,
+    "request_timeout": "10s",
+    "endpoints": [
+      "GET /api/v1/health",
+      "GET /api/v1/docking/health"
+    ],
+    "distribution": "50% / 50%"
+  },
+  "execution": {
+    "duration_seconds": 90.49,
+    "total_requests": 14992,
+    "successful_requests": 14992,
+    "failed_requests": 0,
+    "failure_rate_pct": 0,
+    "requests_per_second": 165.68,
+    "checks_pass_rate_pct": 100
+  },
+  "latency_ms": {
+    "avg_ms": 1.63,
+    "min_ms": 0.42,
+    "max_ms": 42.36,
+    "p50_ms": 1.29,
+    "p90_ms": 2.58,
+    "p95_ms": 3.43,
+    "p99_ms": 7.3
+  },
+  "http_status_distribution": {
+    "200": 14992,
+    "4xx": 0,
+    "5xx": 0,
+    "timeout_or_connection_error": 0,
+    "other": 0
+  },
+  "endpoints": {
+    "GET /api/v1/health": {
+      "requests": 7498,
+      "failed_checks": 0,
+      "failure_rate_pct": 0,
+      "latency_ms": {
+        "avg_ms": 1.41,
+        "min_ms": 0.42,
+        "max_ms": 36.93,
+        "p50_ms": 1.11,
+        "p90_ms": 2.27,
+        "p95_ms": 2.98,
+        "p99_ms": 5.16
+      }
+    },
+    "GET /api/v1/docking/health": {
+      "requests": 7494,
+      "failed_checks": 0,
+      "failure_rate_pct": 0,
+      "latency_ms": {
+        "avg_ms": 1.85,
+        "min_ms": 0.61,
+        "max_ms": 42.36,
+        "p50_ms": 1.44,
+        "p90_ms": 2.87,
+        "p95_ms": 3.81,
+        "p99_ms": 8.84
+      }
+    }
+  },
+  "thresholds": {
+    "checks": {
+      "rate>0.99": {
+        "ok": true
+      }
+    },
+    "http_req_failed": {
+      "rate<0.01": {
+        "ok": true
+      }
+    },
+    "http_req_duration": {
+      "p(95)<500": {
+        "ok": true
+      },
+      "p(99)<1000": {
+        "ok": true
+      }
+    }
+  }
+}
