@@ -4,6 +4,7 @@ const SUITES = [
   'validate-all-15-tools.mjs',
   'validate-core-sequence-offline.mjs',
   'validate-advanced-tools-offline.mjs',
+  'validate-platform-offline.mjs',
   'validate-orf-six-frame.mjs',
   'validate-primer-designer.mjs',
   'validate-mutant-viewer-integration.mjs',
