@@ -37,6 +37,7 @@ from e2e.pages import AuthPage, NavigationPage
 from e2e.tests._helpers import (
     assert_zero_severe_console_errors,
     get_performance_resource_urls,
+    get_severe_console_errors,
 )
 
 
@@ -476,14 +477,27 @@ def test_ba_7g_authz_001_direct_subpath_and_hash_access_gated_unauthenticated(
     base = test_config.base_url.rstrip("/") + "/"
     auth = AuthPage(driver, timeout=test_config.explicit_wait_seconds)
 
-    for url in (f"{base}gc-content", f"{base}#docking"):
+    subpath_url = f"{base}gc-content"
+    for url in (subpath_url, f"{base}#docking"):
         driver.get(url)
         auth.wait_for_document_ready()
         auth.wait_for_auth_screen()
         assert not auth.is_visible(NavigationPage.TAB_BAR, timeout=1.5)
         assert not auth.is_visible(AuthPage.SIGN_OUT_BUTTON, timeout=1.5)
 
-    assert_zero_severe_console_errors(driver, test_config.secret_values())
+    # GitHub Pages serves 404.html SPA fallback with HTTP 404 for non-root subpaths.
+    # Ignore ONLY that exact navigation network 404 for subpath_url; fail on all JS or other asset errors.
+    severe = get_severe_console_errors(driver, test_config.secret_values())
+    unexpected = [
+        entry
+        for entry in severe
+        if not (
+            str(entry.get("source", "")).lower() == "network"
+            and str(entry.get("message", "")).startswith(f"{subpath_url} ")
+            and "404" in str(entry.get("message", ""))
+        )
+    ]
+    assert unexpected == [], f"Unexpected SEVERE browser console errors: {unexpected}"
 
 
 @pytest.mark.live_prod_readonly
