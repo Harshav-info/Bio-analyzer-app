@@ -111,6 +111,7 @@ export function AuthScreen() {
                 testID={`auth-mode-${m}`}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: mode === m }}
+                aria-selected={mode === m}
                 style={[styles.modeBtn, mode === m && styles.modeBtnActive]}
                 onPress={() => switchMode(m)}
                 activeOpacity={0.8}

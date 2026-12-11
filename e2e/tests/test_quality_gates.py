@@ -13,6 +13,8 @@ Inventory cases covered (8):
 
 from __future__ import annotations
 
+import csv
+import io
 import time
 from pathlib import Path
 
@@ -57,8 +59,11 @@ def test_ba_file_002_web_csv_export_downloads_gc_content_csv(
         lambda _: target_csv.exists() and target_csv.stat().st_size > 0
     )
     content = target_csv.read_text(encoding="utf-8")
-    assert "Metric,Value" in content
-    assert "GC%,75.00" in content
+    rows = list(csv.reader(io.StringIO(content)))
+    assert len(rows) >= 3, f"Expected CSV header and metric rows, got: {rows}"
+    assert rows[0] == ["Metric", "Value"], f"Unexpected CSV header: {rows[0]}"
+    assert ["GC%", "75.00"] in rows, f"Missing expected GC% row in CSV: {rows}"
+    assert ["AT%", "25.00"] in rows, f"Missing expected AT% row in CSV: {rows}"
     assert_zero_severe_console_errors(web_driver, test_config.secret_values())
 
 

@@ -152,15 +152,18 @@ def test_ba_mf_009_motif_finder_iupac_and_one_mismatch_toggle(
     page = MotifFinderPage(driver, timeout=test_config.explicit_wait_seconds)
 
     exact_text = page.search("GGGTATCAAGGGTATAAA", "TATAWR", toggle_mismatch=False)
-    assert "TATAAA" in exact_text
-    assert "13" in exact_text
+    assert "Custom Pattern" in exact_text
+    assert "TATAWR" in exact_text
+    assert "pos 13" in exact_text
+    assert "1MM" not in exact_text
 
     page.click_testid(MotifFinderPage.MISMATCH_TOGGLE)
     page.click_testid(MotifFinderPage.SEARCH_BUTTON)
     mismatch_text = page.wait_text_changes(MotifFinderPage.RESULT, exact_text)
-    assert "TATAAA" in mismatch_text
-    assert "TATCAA" in mismatch_text
-    assert "4" in mismatch_text
+    assert "Custom Pattern" in mismatch_text
+    assert "TATAWR" in mismatch_text
+    assert "pos 13" in mismatch_text
+    assert "pos 4 (1MM)" in mismatch_text
     assert_zero_severe_console_errors(driver, test_config.secret_values())
 
 
