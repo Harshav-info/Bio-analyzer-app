@@ -238,7 +238,7 @@ jobs:
           retention-days: 30
 
   e2e-live-authenticated:
-    name: Live Read-Only Selenium E2E (82 Authenticated Tests)
+    name: Live Read-Only Selenium E2E (98 Authenticated Tests)
     needs:
       - deploy-pages
       - e2e-live-no-auth
@@ -261,12 +261,12 @@ jobs:
         run: |
           if [ -n "$QA_EMAIL_CHECK" ] && [ -n "$QA_PASSWORD_CHECK" ]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
-            echo "QA credential secrets are configured; proceeding with 82 authenticated read-only tests."
+            echo "QA credential secrets are configured; proceeding with 98 authenticated read-only tests."
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::QA_EMAIL and/or QA_PASSWORD secrets are not configured. Skipping 82 requires_qa_auth live Selenium tests (NOT EXECUTED / NOT PASSED)."
+            echo "::notice::QA_EMAIL and/or QA_PASSWORD secrets are not configured. Skipping 98 requires_qa_auth live Selenium tests (NOT EXECUTED / NOT PASSED)."
             {
-              echo "### Authenticated Live Selenium Tests (82 cases)"
+              echo "### Authenticated Live Selenium Tests (98 cases)"
               echo "- **Status:** NOT EXECUTED (skipped safely because \`QA_EMAIL\` and/or \`QA_PASSWORD\` GitHub Secrets are not configured)."
               echo "- **Note:** Skipped tests are never counted as passed."
             } >> "$GITHUB_STEP_SUMMARY"
@@ -290,7 +290,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r e2e/requirements.txt
 
-      - name: Run 82 authenticated live_prod_readonly Selenium tests
+      - name: Run 98 authenticated live_prod_readonly Selenium tests
         if: steps.qa_check.outputs.configured == 'true'
         env:
           BASE_URL: ${{ env.LIVE_BASE_URL }}
