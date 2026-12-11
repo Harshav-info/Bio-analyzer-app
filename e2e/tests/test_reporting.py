@@ -1618,6 +1618,11 @@ class TestPhase7F4HistoricalArchiving:
         from e2e.reporting.archive import archive_selenium_run
 
         root = self._seed_archive_root(tmp_path)
+        prior_keys = [
+            r["run_key"]
+            for r in json.loads((root / "index.json").read_text(encoding="utf-8"))["runs"]
+        ]
+        assert "2026-12-11_run-4" in prior_keys
         no_auth_dir, auth_dir = self._generate_suite_artifacts(tmp_path, with_flaky=True)
         res = archive_selenium_run(
             archive_root=root,
@@ -1655,7 +1660,7 @@ class TestPhase7F4HistoricalArchiving:
         # Run #4 preserved in index.json + on disk
         idx = json.loads((root / "index.json").read_text(encoding="utf-8"))
         assert idx["latest_run_key"] == "2026-12-12_run-9"
-        assert [r["run_key"] for r in idx["runs"]] == ["2026-12-12_run-9", "2026-12-11_run-4"]
+        assert [r["run_key"] for r in idx["runs"]] == ["2026-12-12_run-9"] + prior_keys
         assert (root / "history" / "2026-12-11_run-4" / "summary.md").read_text(encoding="utf-8") == "# Run 4 preserved\n"
 
         # Latest summary relative links & README history table updated
