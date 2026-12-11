@@ -215,6 +215,8 @@ jobs:
         run: >
           python -m pytest -c e2e/pytest.ini e2e
           -m "live_prod_readonly and no_auth"
+          --reruns 1
+          --reruns-delay 2
           --bioanalyzer-report
           --bioanalyzer-report-dir "${{ env.E2E_REPORTS_DIR }}"
 
@@ -292,6 +294,8 @@ jobs:
         run: >
           python -m pytest -c e2e/pytest.ini e2e
           -m "live_prod_readonly and requires_qa_auth"
+          --reruns 1
+          --reruns-delay 2
           --bioanalyzer-report
           --bioanalyzer-report-dir "${{ env.E2E_REPORTS_DIR }}"
 

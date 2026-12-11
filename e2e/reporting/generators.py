@@ -97,6 +97,8 @@ def write_html_report(
             links.append(f'<a href="{p}">Console Log</a>')
         art_cell = " · ".join(links) if links else "—"
         badge_cls = _status_badge_class(r["display_status"])
+        attempts_val = r.get("attempts") or 1
+        init_fail = r.get("initial_failure_reason") or "—"
         rows_html.append(
             "<tr>"
             f"<td><code>{_esc(r['case_id'], secrets)}</code></td>"
@@ -105,7 +107,9 @@ def write_html_report(
             f'<td><span class="badge {badge_cls}">{_esc(r["display_status"], secrets)}</span></td>'
             f"<td>{_esc(r['execution_outcome'], secrets)}</td>"
             f"<td>{_esc(r['coverage_scope'], secrets)}</td>"
+            f"<td>{_esc(attempts_val, secrets)}</td>"
             f"<td>{_esc(r['duration_seconds'], secrets)}s</td>"
+            f"<td>{_esc(init_fail, secrets)}</td>"
             f"<td>{_esc(r.get('failure_reason') or '—', secrets)}</td>"
             f"<td>{_esc(r.get('documented_limitation') or '—', secrets)}</td>"
             f"<td>{art_cell}</td>"
@@ -165,6 +169,8 @@ def write_html_report(
     <div class="card"><div class="label">Overall Pass%</div><div class="value">{_esc(summary['overall_pass_pct'], secrets)}%</div></div>
     <div class="card"><div class="label">Passed (Full / Partial)</div><div class="value">{_esc(summary['passed_full'], secrets)} / {_esc(summary['passed_partial_coverage'], secrets)}</div></div>
     <div class="card"><div class="label">Critical Fail%</div><div class="value">{_esc(summary['critical_fail_pct'], secrets)}% ({_esc(summary['critical_nonpass'], secrets)}/{_esc(summary['critical_total'], secrets)})</div></div>
+    <div class="card"><div class="label">Flaky (Retry)</div><div class="value">{_esc(summary.get('flaky', 0), secrets)}</div></div>
+    <div class="card"><div class="label">Retries Enabled</div><div class="value">{_esc('Yes' if summary.get('retries_enabled', False) else 'No', secrets)}</div></div>
     <div class="card"><div class="label">Flaky Rate</div><div class="value">{_esc(flaky_display, secrets)}</div></div>
   </div>
 
@@ -186,7 +192,7 @@ def write_html_report(
     <thead>
       <tr>
         <th>Case ID</th><th>Severity</th><th>Tool / Feature</th><th>Display Status</th>
-        <th>Outcome</th><th>Coverage</th><th>Duration</th><th>Failure Reason</th>
+        <th>Outcome</th><th>Coverage</th><th>Attempts</th><th>Duration</th><th>Initial Failure</th><th>Failure Reason</th>
         <th>Documented Limitation</th><th>Evidence</th>
       </tr>
     </thead>
@@ -226,6 +232,7 @@ def write_excel_report(
         "BLOCKED": PatternFill(start_color="F3E8FF", end_color="F3E8FF", fill_type="solid"),
         "BLOCKED_UNCOLLECTED": PatternFill(start_color="F3E8FF", end_color="F3E8FF", fill_type="solid"),
         "SKIPPED": PatternFill(start_color="E2E8F0", end_color="E2E8F0", fill_type="solid"),
+        "FLAKY": PatternFill(start_color="FEF3C7", end_color="FEF3C7", fill_type="solid"),
     }
 
     def _style_header(ws, cols: list[str]) -> None:
@@ -271,10 +278,10 @@ def write_excel_report(
         ("Critical Total (C_total)", summary["critical_total"]),
         ("Critical Non-Pass (C_nonpass)", summary["critical_nonpass"]),
         ("Critical Fail %", f"{summary['critical_fail_pct']}%"),
-        ("Retries Enabled", str(summary["retries_enabled"])),
-        ("Flaky Measurement Status", summary["flaky_measurement_status"]),
+        ("Retries Enabled", str(summary.get("retries_enabled", False))),
+        ("Flaky Measurement Status", summary.get("flaky_measurement_status", "NOT_MEASURED")),
         ("Flaky Rate", flaky_val),
-        ("Flaky Gate Status", summary["flaky_gate_status"]),
+        ("Flaky Gate Status", summary.get("flaky_gate_status", "NOT_EVALUATED")),
         ("Zero-Tolerance Violations", len(summary["zero_tolerance_violations"])),
         ("Gate Notes", " | ".join(summary.get("gate_notes", [])) or "None"),
     ]
@@ -296,6 +303,9 @@ def write_excel_report(
         "Execution Outcome",
         "Coverage Scope",
         "Duration (s)",
+        "Attempts",
+        "Initial Outcome",
+        "Initial Failure Reason",
         "Timestamp (UTC)",
         "Failure Reason",
         "Documented Limitation",
@@ -316,6 +326,9 @@ def write_excel_report(
             r["execution_outcome"],
             r["coverage_scope"],
             r["duration_seconds"],
+            int(r.get("attempts") or 1),
+            r.get("initial_outcome") or r["execution_outcome"],
+            r.get("initial_failure_reason") or "",
             r["timestamp_utc"],
             r.get("failure_reason") or "",
             r.get("documented_limitation") or "",
@@ -386,8 +399,8 @@ def write_markdown_summary(
     recon = report_data["reconciliation"]
     flaky_str = (
         f"{summary['flaky_rate_pct']}%"
-        if summary["flaky_rate_pct"] is not None
-        else f"{summary['flaky_measurement_status']} ({summary['flaky_gate_status']})"
+        if summary.get("flaky_rate_pct") is not None
+        else f"{summary.get('flaky_measurement_status', 'NOT_MEASURED')} ({summary.get('flaky_gate_status', 'NOT_EVALUATED')})"
     )
 
     lines = [
@@ -446,6 +459,8 @@ def _result_actual(r: dict[str, Any]) -> str:
     if outcome == "passed":
         scope = str(r.get("coverage_scope") or "full")
         return "Passed (partial coverage)" if scope == "partial" else "Passed (full coverage)"
+    if outcome == "flaky":
+        return f"Flaky (passed on retry; attempts={int(r.get('attempts') or 2)})"
     reason = r.get("failure_reason")
     if reason is not None and str(reason).strip():
         return str(reason).strip()
@@ -470,6 +485,7 @@ def _compute_module_stats(results: list[dict[str, Any]]) -> list[dict[str, Any]]
                 "module": mod,
                 "total": 0,
                 "passed": 0,
+                "flaky": 0,
                 "failed": 0,
                 "skipped": 0,
                 "blocked": 0,
@@ -480,6 +496,8 @@ def _compute_module_stats(results: list[dict[str, Any]]) -> list[dict[str, Any]]
         outcome = str(r.get("execution_outcome") or "")
         if outcome == "passed":
             entry["passed"] += 1
+        elif outcome == "flaky":
+            entry["flaky"] += 1
         elif outcome in {"failed_app", "failed_infra"}:
             entry["failed"] += 1
         elif outcome == "skipped":
@@ -510,6 +528,7 @@ def _create_styled_workbook():
         "BLOCKED": PatternFill(start_color="F3E8FF", end_color="F3E8FF", fill_type="solid"),
         "BLOCKED_UNCOLLECTED": PatternFill(start_color="F3E8FF", end_color="F3E8FF", fill_type="solid"),
         "SKIPPED": PatternFill(start_color="E2E8F0", end_color="E2E8F0", fill_type="solid"),
+        "FLAKY": PatternFill(start_color="FEF3C7", end_color="FEF3C7", fill_type="solid"),
     }
     return wb, header_fill, header_font, status_fills
 
@@ -551,8 +570,11 @@ def write_automation_test_report_xlsx(
         "Actual Result",
         "Failure Reason",
         "Coverage Scope",
+        "Attempts",
+        "Initial Outcome",
+        "Initial Failure Reason",
     ]
-    case_widths = [15, 24, 42, 16, 15, 12, 48, 40, 48, 15]
+    case_widths = [15, 24, 42, 16, 15, 12, 48, 40, 48, 15, 10, 16, 48]
 
     def _append_case_rows(ws, subset: list[dict[str, Any]]) -> None:
         for r in subset:
@@ -568,6 +590,9 @@ def write_automation_test_report_xlsx(
                 _result_actual(r),
                 r.get("failure_reason") or "",
                 r.get("coverage_scope") or "",
+                int(r.get("attempts") or 1),
+                r.get("initial_outcome") or r.get("execution_outcome") or "",
+                r.get("initial_failure_reason") or "",
             ]
             ws.append([sanitize_excel_cell(v, secrets) for v in row])
             fill = status_fills.get(status_str)
@@ -621,11 +646,13 @@ def write_automation_test_report_xlsx(
         ("Failed (Infra)", summary.get("failed_infra", 0)),
         ("Blocked", summary.get("blocked", 0)),
         ("Skipped", summary.get("skipped", 0)),
+        ("Flaky (Recovered on Retry)", summary.get("flaky", 0)),
         ("Overall Pass %", f"{summary.get('overall_pass_pct', 0.0)}%"),
         ("Total Execution Duration (s)", _total_duration_seconds(results)),
         ("Critical Total", summary.get("critical_total", 0)),
         ("Critical Non-Pass", summary.get("critical_nonpass", 0)),
         ("Critical Fail %", f"{summary.get('critical_fail_pct', 0.0)}%"),
+        ("Flaky Measurement Status", summary.get("flaky_measurement_status", "NOT_MEASURED")),
         ("Flaky Rate", flaky_val),
         ("Flaky Gate Status", summary.get("flaky_gate_status", "NOT_EVALUATED")),
         ("Zero-Tolerance Violations", len(summary.get("zero_tolerance_violations") or [])),
@@ -640,13 +667,17 @@ def write_automation_test_report_xlsx(
         "Module",
         "Priority",
         "Status",
+        "Attempts",
+        "Initial Failure Reason",
         "Failure Reason",
         "Screenshot Path",
         "Console Log Path",
     ]
-    _apply_header_and_widths(ws_def, def_cols, [15, 24, 12, 18, 52, 38, 38], header_fill, header_font, secrets)
+    _apply_header_and_widths(ws_def, def_cols, [15, 24, 12, 18, 10, 48, 52, 38, 38], header_fill, header_font, secrets)
     defects = [
-        r for r in results if str(r.get("execution_outcome") or "") in {"failed_app", "failed_infra", "blocked"}
+        r
+        for r in results
+        if str(r.get("execution_outcome") or "") in {"failed_app", "failed_infra", "blocked", "flaky"}
     ]
     for r in defects:
         art = r.get("artifacts") or {}
@@ -655,6 +686,8 @@ def write_automation_test_report_xlsx(
             _result_module(r),
             r.get("severity") or "Unknown",
             r.get("display_status") or r.get("execution_outcome") or "",
+            int(r.get("attempts") or 1),
+            r.get("initial_failure_reason") or "",
             r.get("failure_reason") or "",
             art.get("screenshot") or "",
             art.get("console_log") or "",
@@ -686,8 +719,10 @@ def write_failed_cases_xlsx(
         "Expected Result",
         "Actual Result",
         "Failure Reason",
+        "Attempts",
+        "Initial Failure Reason",
     ]
-    _apply_header_and_widths(ws, cols, [15, 24, 42, 12, 15, 48, 40, 52], header_fill, header_font, secrets)
+    _apply_header_and_widths(ws, cols, [15, 24, 42, 12, 15, 48, 40, 52, 10, 48], header_fill, header_font, secrets)
     results = [r for r in (report_data.get("results") or []) if _is_failed_outcome(r)]
     for r in results:
         row = [
@@ -699,6 +734,8 @@ def write_failed_cases_xlsx(
             _result_expected(r),
             _result_actual(r),
             r.get("failure_reason") or "",
+            int(r.get("attempts") or 1),
+            r.get("initial_failure_reason") or "",
         ]
         ws.append([sanitize_excel_cell(v, secrets) for v in row])
     ws.auto_filter.ref = ws.dimensions
@@ -780,25 +817,28 @@ def write_summary_report_xlsx(
         ("Passed (Total)", summary.get("passed", 0)),
         ("Passed (Full Coverage)", summary.get("passed_full", 0)),
         ("Passed (Partial Coverage)", summary.get("passed_partial_coverage", 0)),
+        ("Flaky (Recovered on Retry)", summary.get("flaky", 0)),
         ("Failed (Total)", failed_total),
         ("Skipped", summary.get("skipped", 0)),
         ("Blocked", summary.get("blocked", 0)),
         ("Pass Percentage", f"{summary.get('overall_pass_pct', 0.0)}%"),
         ("Critical Fail Percentage", f"{summary.get('critical_fail_pct', 0.0)}%"),
         ("Execution Duration (s)", _total_duration_seconds(results)),
+        ("Flaky Measurement Status", summary.get("flaky_measurement_status", "NOT_MEASURED")),
         ("Flaky Rate", flaky_val),
     ]
     for k, v in overall_rows:
         ws_sum.append([sanitize_excel_cell(k, secrets), sanitize_excel_cell(v, secrets)])
 
     ws_mod = wb.create_sheet("Module Statistics")
-    mod_cols = ["Module", "Total", "Passed", "Failed", "Skipped", "Blocked", "Pass %", "Duration (s)"]
-    _apply_header_and_widths(ws_mod, mod_cols, [28, 10, 10, 10, 10, 10, 12, 14], header_fill, header_font, secrets)
+    mod_cols = ["Module", "Total", "Passed", "Flaky", "Failed", "Skipped", "Blocked", "Pass %", "Duration (s)"]
+    _apply_header_and_widths(ws_mod, mod_cols, [28, 10, 10, 10, 10, 10, 10, 12, 14], header_fill, header_font, secrets)
     for m in _compute_module_stats(results):
         row = [
             m["module"],
             m["total"],
             m["passed"],
+            m["flaky"],
             m["failed"],
             m["skipped"],
             m["blocked"],

@@ -2,4 +2,5 @@
 # Python 3.11+ required; Selenium Manager resolves ChromeDriver automatically.
 selenium==4.55.0
 pytest==9.2.0
+pytest-rerunfailures==16.7
 openpyxl==3.1.5

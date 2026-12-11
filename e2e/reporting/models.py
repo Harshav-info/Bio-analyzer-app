@@ -119,6 +119,9 @@ class TestCaseResult:
     screenshot: Optional[str] = None
     console_log: Optional[str] = None
     uncollected: bool = False
+    attempts: int = 1
+    initial_outcome: Optional[str] = None
+    initial_failure_reason: Optional[str] = None
     coverage_scope: str = field(init=False)
     display_status: str = field(init=False)
     documented_limitation: Optional[str] = field(init=False)
@@ -155,6 +158,13 @@ class TestCaseResult:
             "failure_reason": (
                 redact_secrets(self.failure_reason, secrets)
                 if self.failure_reason
+                else None
+            ),
+            "attempts": int(self.attempts) if self.attempts and self.attempts >= 1 else 1,
+            "initial_outcome": self.initial_outcome or self.execution_outcome,
+            "initial_failure_reason": (
+                redact_secrets(self.initial_failure_reason, secrets)
+                if self.initial_failure_reason
                 else None
             ),
             "artifacts": {

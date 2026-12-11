@@ -94,6 +94,7 @@ def build_combined_ci_summary(
     passed = 0
     passed_full = 0
     passed_partial = 0
+    flaky = 0
     failed_app = 0
     failed_infra = 0
     skipped = 0
@@ -102,6 +103,7 @@ def build_combined_ci_summary(
 
     mod_stats: dict[str, dict[str, int]] = {}
     failed_rows: list[dict[str, Any]] = []
+    flaky_rows: list[dict[str, Any]] = []
 
     for r in all_cases:
         outcome = str(r.get("execution_outcome") or "")
@@ -110,7 +112,7 @@ def build_combined_ci_summary(
         dur = float(r.get("duration_seconds") or 0.0)
         total_duration += dur
 
-        ms = mod_stats.setdefault(mod, {"passed": 0, "failed": 0, "other": 0, "total": 0})
+        ms = mod_stats.setdefault(mod, {"passed": 0, "flaky": 0, "failed": 0, "other": 0, "total": 0})
         ms["total"] += 1
 
         if outcome == "passed":
@@ -120,6 +122,10 @@ def build_combined_ci_summary(
                 passed_partial += 1
             else:
                 passed_full += 1
+        elif outcome == "flaky":
+            flaky += 1
+            ms["flaky"] += 1
+            flaky_rows.append(r)
         elif outcome == "failed_app":
             failed_app += 1
             ms["failed"] += 1
@@ -139,6 +145,23 @@ def build_combined_ci_summary(
     executed = len(all_cases)
     total_live = max(expected_total_live_cases, executed)
     incomplete = (not no_auth_present) or (not auth_present) or (executed < expected_total_live_cases)
+
+    # Determine whether retries were enabled consistently across all loaded suite summaries
+    loaded_summaries = [
+        rep.get("summary") or {}
+        for rep in (no_auth_report, auth_report)
+        if isinstance(rep, dict)
+    ]
+    retry_flags = [bool(s.get("retries_enabled")) for s in loaded_summaries]
+    if loaded_summaries and all(retry_flags) and total_live > 0:
+        flaky_pct = round((flaky / total_live) * 100.0, 2)
+        flaky_rate_display = f"`{flaky_pct}%` (`MEASURED`; {flaky} flaky)"
+    elif loaded_summaries and any(retry_flags):
+        flaky_rate_display = (
+            f"`MIXED_RETRY_CONFIG` *(retries enabled in subset of suites only; {flaky} flaky observed)*"
+        )
+    else:
+        flaky_rate_display = "`NOT_MEASURED` *(retries disabled)*"
 
     # Never claim 100% success when reports are incomplete: compute pass% against full live denominator
     pass_pct = round((passed / total_live) * 100.0, 2) if total_live > 0 else 0.0
@@ -175,16 +198,17 @@ def build_combined_ci_summary(
         "| :--- | ---: |",
         f"| Total Live Test Cases | {total_live} |",
         f"| Executed | {executed} |",
-        f"| Passed | {passed} |",
+        f"| Passed (Clean) | {passed} |",
         f"| Full Coverage (`PASS`) | {passed_full} |",
         f"| Partial Coverage (`PARTIAL`) | {passed_partial} |",
+        f"| Flaky (Recovered on Retry) | {flaky} |",
         f"| Failed (`failed_app` + `failed_infra`) | {failed_total} ({failed_app} app / {failed_infra} infra) |",
         f"| Skipped | {skipped} |",
         f"| Blocked | {blocked} |",
         f"| Pass Percentage (of {total_live} total live cases) | {pass_pct}% |",
         f"| Pass Percentage (of {executed} executed cases) | {executed_pass_pct}% |",
         f"| Execution Duration | {total_duration_r}s |",
-        "| Flaky Rate | `NOT_MEASURED` *(retries disabled)* |",
+        f"| Flaky Rate | {flaky_rate_display} |",
         "",
     ]
 
@@ -217,17 +241,36 @@ def build_combined_ci_summary(
         lines.append("- None (no passing cases in available reports).")
     lines.append("")
 
+    lines.append("### Flaky Recoveries (Passed on Retry)")
+    lines.append("")
+    if flaky_rows:
+        lines.append("| Test ID | Module | Attempts | Initial Outcome | Initial Failure Reason |")
+        lines.append("| :--- | :--- | :---: | :---: | :--- |")
+        for r in flaky_rows:
+            cid = escape_markdown(r.get("case_id") or "", secrets)
+            mod = escape_markdown(r.get("tool_or_feature") or r.get("category") or "Unknown", secrets)
+            att = int(r.get("attempts") or 2)
+            init_out = escape_markdown(r.get("initial_outcome") or "failed", secrets)
+            init_reason = escape_markdown(
+                (r.get("initial_failure_reason") or r.get("failure_reason") or "Unknown")[:240], secrets
+            )
+            lines.append(f"| `{cid}` | {mod} | {att} | `{init_out}` | {init_reason} |")
+    else:
+        lines.append("- None (0 flaky recoveries in available reports).")
+    lines.append("")
+
     lines.append("### Failed Test Cases")
     lines.append("")
     if failed_rows:
-        lines.append("| Test ID | Module | Priority | Failure Reason |")
-        lines.append("| :--- | :--- | :---: | :--- |")
+        lines.append("| Test ID | Module | Priority | Attempts | Failure Reason |")
+        lines.append("| :--- | :--- | :---: | :---: | :--- |")
         for r in failed_rows:
             cid = escape_markdown(r.get("case_id") or "", secrets)
             mod = escape_markdown(r.get("tool_or_feature") or r.get("category") or "Unknown", secrets)
             sev = escape_markdown(r.get("severity") or "Unknown", secrets)
+            att = int(r.get("attempts") or 1)
             reason = escape_markdown((r.get("failure_reason") or "Unknown failure")[:240], secrets)
-            lines.append(f"| `{cid}` | {mod} | {sev} | {reason} |")
+            lines.append(f"| `{cid}` | {mod} | {sev} | {att} | {reason} |")
     else:
         lines.append("- None (0 failed live test cases in available reports).")
     lines.append("")

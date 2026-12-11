@@ -48,7 +48,7 @@ def _classify_failure_outcome(failure_text: str) -> str:
 
 
 def _extract_failure_reason(report: pytest.TestReport, secrets: tuple[str, ...]) -> Optional[str]:
-    if not report.failed and not report.skipped:
+    if not report.failed and not report.skipped and getattr(report, "outcome", None) != "rerun":
         return None
     text = ""
     if hasattr(report, "longreprtext") and report.longreprtext:
@@ -71,6 +71,7 @@ class BioAnalyzerReportCollector:
         inventory: Optional[dict[str, dict[str, Any]]] = None,
         secrets: tuple[str, ...] = (),
         target_host: str = "unconfigured",
+        retries_enabled: bool = False,
     ) -> None:
         self.reports_dir = reports_dir
         self.inventory = (
@@ -78,6 +79,7 @@ class BioAnalyzerReportCollector:
         )
         self.secrets = secrets
         self.target_host = target_host
+        self.retries_enabled = bool(retries_enabled)
 
         self.deselected_count: int = 0
         self.collected_count: int = 0
@@ -162,9 +164,19 @@ class BioAnalyzerReportCollector:
                 "failure_reason": None,
                 "screenshot": None,
                 "console_log": None,
+                "attempts": 1,
+                "had_rerun": False,
+                "seen_rerun_indices": set(),
+                "active_rerun_phase_group": False,
+                "initial_outcome": None,
+                "initial_failure_reason": None,
             },
         )
         rec["duration"] += float(getattr(report, "duration", 0.0) or 0.0)
+
+        rerun_idx = getattr(report, "rerun", None)
+        if isinstance(rerun_idx, int) and rerun_idx >= 0:
+            rec["attempts"] = max(rec["attempts"], rerun_idx + 1)
 
         # Merge artifact user_properties safely (fixture teardown populates these on teardown)
         props = dict(getattr(report, "user_properties", ()) or ())
@@ -187,28 +199,71 @@ class BioAnalyzerReportCollector:
                     }
                 )
 
+        # Handle pytest-rerunfailures intermediate rerun report.
+        # Deduplicate per attempt using report.rerun (or phase-group guard when absent)
+        # so multi-phase failures within one attempt (e.g., call + teardown) count once.
+        if getattr(report, "outcome", None) == "rerun":
+            rec["had_rerun"] = True
+            if isinstance(rerun_idx, int) and rerun_idx >= 0:
+                rec["seen_rerun_indices"].add(rerun_idx)
+                rec["attempts"] = max(rec["attempts"], rerun_idx + 2)
+            elif not rec["active_rerun_phase_group"]:
+                rec["attempts"] += 1
+                rec["active_rerun_phase_group"] = True
+
+            reason = _extract_failure_reason(report, self.secrets) or "Initial attempt failed (rerun scheduled)"
+            if rec["initial_outcome"] in {None, "passed"}:
+                rec["initial_outcome"] = (
+                    "blocked" if report.when == "setup" else _classify_failure_outcome(reason)
+                )
+                rec["initial_failure_reason"] = reason
+            return
+
         if report.when == "setup":
+            rec["active_rerun_phase_group"] = False
             if report.failed:
+                reason = _extract_failure_reason(report, self.secrets)
                 rec["outcome"] = "blocked"
-                rec["failure_reason"] = _extract_failure_reason(report, self.secrets)
+                rec["failure_reason"] = reason
+                if rec["initial_outcome"] is None:
+                    rec["initial_outcome"] = "blocked"
+                    rec["initial_failure_reason"] = reason
             elif report.skipped:
                 rec["outcome"] = "skipped"
                 rec["failure_reason"] = _extract_failure_reason(report, self.secrets)
+                if rec["initial_outcome"] is None:
+                    rec["initial_outcome"] = "skipped"
         elif report.when == "call":
             if report.passed:
-                rec["outcome"] = "passed"
+                if rec["had_rerun"]:
+                    rec["outcome"] = "flaky"
+                    rec["failure_reason"] = rec["initial_failure_reason"]
+                else:
+                    rec["outcome"] = "passed"
+                    if rec["initial_outcome"] is None:
+                        rec["initial_outcome"] = "passed"
             elif report.skipped:
                 rec["outcome"] = "skipped"
                 rec["failure_reason"] = _extract_failure_reason(report, self.secrets)
+                if rec["initial_outcome"] is None:
+                    rec["initial_outcome"] = "skipped"
             elif report.failed:
                 reason = _extract_failure_reason(report, self.secrets) or "Test assertion failed"
-                rec["outcome"] = _classify_failure_outcome(reason)
+                classified = _classify_failure_outcome(reason)
+                rec["outcome"] = classified
                 rec["failure_reason"] = reason
+                if rec["initial_outcome"] in {None, "passed"}:
+                    rec["initial_outcome"] = classified
+                    rec["initial_failure_reason"] = reason
         elif report.when == "teardown":
-            if report.failed and rec["outcome"] in {None, "passed"}:
+            if report.failed and rec["outcome"] in {None, "passed", "flaky"}:
                 reason = _extract_failure_reason(report, self.secrets) or "Fixture teardown failed"
-                rec["outcome"] = _classify_failure_outcome(reason)
+                classified = _classify_failure_outcome(reason)
+                rec["outcome"] = classified
                 rec["failure_reason"] = reason
+                if rec["initial_outcome"] in {None, "passed"}:
+                    rec["initial_outcome"] = classified
+                    rec["initial_failure_reason"] = reason
 
     def finalize_report_data(self) -> dict[str, Any]:
         executed_results: list[TestCaseResult] = []
@@ -234,6 +289,9 @@ class BioAnalyzerReportCollector:
                     failure_reason=ph["failure_reason"],
                     screenshot=ph["screenshot"],
                     console_log=ph["console_log"],
+                    attempts=ph["attempts"],
+                    initial_outcome=ph["initial_outcome"] or outcome,
+                    initial_failure_reason=ph["initial_failure_reason"],
                 )
             )
 
@@ -248,7 +306,7 @@ class BioAnalyzerReportCollector:
             unexpected_case_ids=self.unexpected_case_ids,
             invalid_artifact_paths=self.invalid_artifact_paths,
             target_host=self.target_host,
-            retries_enabled=False,
+            retries_enabled=self.retries_enabled,
             secrets=self.secrets,
         )
 
@@ -294,10 +352,16 @@ def pytest_configure(config: pytest.Config) -> None:
         )
         if v
     ]
+    reruns_opt = 0
+    try:
+        reruns_opt = int(config.getoption("reruns", default=0) or 0)
+    except (TypeError, ValueError):
+        reruns_opt = 0
     collector = BioAnalyzerReportCollector(
         reports_dir=reports_dir,
         secrets=tuple(secrets_list),
         target_host=target_host,
+        retries_enabled=reruns_opt > 0,
     )
     setattr(config, "_bioanalyzer_report_collector", collector)
 
