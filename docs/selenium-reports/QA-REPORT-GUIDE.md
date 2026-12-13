@@ -44,3 +44,20 @@ This guide documents the synchronized HTML and Excel QA reporting deliverables f
    - **`Execution Metrics`**: Formula-driven Execution Type breakdown, 14-category summary table with Planning Quota & Variance (`Shortfall / Overage`), supplementary 91-case domain disclosure, and append-only archived CI history (`Run #4` → `Run #23`).
    - **`Defect Summary`**: Explicitly reports **zero confirmed failures / defects** in Run #23.
 3. [`QA-REPORT-GUIDE.md`](./QA-REPORT-GUIDE.md) — This reference guide.
+
+---
+
+## 4. Security Testing Inventory (Phase 9.4 SAST, Phase 9.5 DAST, Phase 9.12 Closure)
+
+`BioAnalyzer_QA_Master.xlsx` now includes **4 dedicated security worksheets** (bringing the workbook to **11 worksheets total**) while preserving all 421 Selenium records, 91 separate domain records, and k6 baseline results:
+
+- **`Security Category Coverage`**: Formula-driven (`COUNTIF`/`COUNTIFS`/`SUM`) breakdown across all 8 SAST categories and 8 DAST categories, separating **Total Generated** from **Executed**, **Passed**, **Failed**, **Not Executed**, and **Findings by Severity**.
+- **`Security Findings Summary`**: All `SAST-001`..`SAST-006` and `DAST-001`..`DAST-003` findings updated with Phase 9.12 verification statuses (`SAST-001`..`004` `RESOLVED (VERIFIED)`, `DAST-001` `PARTIALLY RESOLVED`, `DAST-002` `RESOLVED IN PROD`).
+- **`SAST Test Case Inventory`**: **280** static security cases (`280` executed: `280 PASS`, `0 FAIL` [`100.0%`]).
+- **`DAST Test Case Inventory`**: **181** dynamic security cases (`39` executed: `38 PASS`, `1 FAIL` [`Low`: `DAST-HDR-003` — Metro dev server `:8082` and static GitHub Pages cannot emit HTTP response headers]; `142 NOT EXECUTED` — unexecuted authenticated/IDOR/upload/rate-limit probes are never marked as passed).
+
+| Track | Generated | Executed | Passed | Failed | Not Executed | Verdict |
+|---|---:|---:|---:|---:|---:|---|
+| **Phase 3 — SAST (Static)** | 280 | 280 | 280 | 0 | 0 | `PASS (100.0% of Executed)` |
+| **Phase 4 — DAST (Dynamic)** | 181 | 39 | 38 | 1 | 142 | `PARTIAL PASS (97.4% of Executed)` |
+| **Combined Security Total** | **461** | **319** | **318** | **1** | **142** | `99.7% of Executed (0 Crit/High/Med)` |

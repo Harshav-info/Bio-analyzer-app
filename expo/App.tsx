@@ -1,7 +1,7 @@
 import {
   View, Text, TextInput, TouchableOpacity, ScrollView,
   StyleSheet, Animated, Easing, Modal, KeyboardAvoidingView,
-  Platform, ActivityIndicator, Alert, Dimensions, Share,
+  Platform, ActivityIndicator, Alert, Dimensions, Share, useWindowDimensions,
 } from 'react-native';
 import { useState, useRef, useEffect } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
@@ -98,17 +98,17 @@ function showAlert(title: string, message?: string) {
 const { width: SW } = Dimensions.get('window');
 
 const C = {
-  bg: '#020b12', surface: '#071825', surface2: '#0a2235',
-  border: '#0e3a55', borderBright: '#1a5a7a',
-  accent: '#00e5c0', accentDim: 'rgba(0,229,192,0.15)',
-  accent2: '#00b8ff', purple: '#a78bfa', gold: '#f9a825',
-  warn: '#ff6b6b', green: '#66bb6a',
-  text: '#cce8e0', muted: '#3a7a6a', white: '#ffffff',
-  gcBar: '#00e5c0', atBar: '#1a6678',
+  bg: '#020b12', surface: '#0c1622', surface2: '#132132', inputBg: '#08101a',
+  border: '#1e3044', borderBright: '#2e4763',
+  accent: '#0ea5e9', accentDim: 'rgba(14,165,233,0.12)',
+  accent2: '#14b8a6', purple: '#818cf8', gold: '#eab308',
+  warn: '#ef4444', warnDim: 'rgba(239,68,68,0.12)', green: '#22c55e',
+  text: '#cbd5e1', muted: '#7f95ad', white: '#f8fafc',
+  gcBar: '#0ea5e9', atBar: '#334e68',
 };
 
 const BASE_COLOR: Record<string, string> = {
-  A: '#f9a825', T: '#ef5350', U: '#ef5350', G: '#66bb6a', C: '#42a5f5',
+  A: '#eab308', T: '#ef4444', U: '#ef4444', G: '#22c55e', C: '#38bdf8',
 };
 
 const TABS = [
@@ -121,16 +121,16 @@ const TABS = [
   { key: 'primer', label: 'Primer', icon: '⫶', testID: 'nav-primer-designer' },
   { key: 'codon', label: 'Codon', icon: '⊞', testID: 'nav-codon-usage' },
   { key: 'mw', label: 'MW', icon: '⚖', testID: 'nav-molecular-weight' },
-  { key: 'mutant', label: 'Mutant', icon: '🧬', testID: 'nav-mutant-viewer' },
-  { key: 'dock', label: 'Docking', icon: '⚓', testID: 'nav-ligand-docking' },
+  { key: 'mutant', label: 'Mutant', icon: 'Δ', testID: 'nav-mutant-viewer' },
+  { key: 'dock', label: 'Docking', icon: '◈', testID: 'nav-ligand-docking' },
 ];
 
 // Advanced tools shown in dropdown menu
 const ADVANCED_TABS = [
-  { key: 'fasta', label: 'FASTA Parser', icon: '📂', testID: 'nav-fasta-parser' },
-  { key: 'pdb', label: '3D PDB Viewer', icon: '🔬', testID: 'nav-pdb-viewer' },
-  { key: 'motif', label: 'Motif Finder', icon: '🔍', testID: 'nav-motif-finder' },
-  { key: 'phylo', label: 'Phylogenetic Tree', icon: '🌿', testID: 'nav-phylogenetic-tree' },
+  { key: 'fasta', label: 'FASTA Parser', icon: '▤', testID: 'nav-fasta-parser' },
+  { key: 'pdb', label: '3D PDB Viewer', icon: '◫', testID: 'nav-pdb-viewer' },
+  { key: 'motif', label: 'Motif Finder', icon: '⌖', testID: 'nav-motif-finder' },
+  { key: 'phylo', label: 'Phylogenetic Tree', icon: '⑂', testID: 'nav-phylogenetic-tree' },
 ];
 
 const CODON_TABLE: Record<string, string> = {
@@ -363,7 +363,12 @@ function PlatformWebView({
     if (typeof frameCommand !== 'number') return;
     if (Platform.OS === 'web') {
       try {
-        iframeRef.current?.contentWindow?.postMessage({ type: 'SET_FRAME', index: frameCommand }, '*');
+        const targetOrigin = typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
+          ? window.location.origin
+          : null;
+        if (targetOrigin) {
+          iframeRef.current?.contentWindow?.postMessage({ type: 'SET_FRAME', index: frameCommand }, targetOrigin);
+        }
       } catch {
         // ignore cross-frame postMessage errors during initial mount
       }
@@ -376,10 +381,15 @@ function PlatformWebView({
     if (!dockingCommand) return;
     if (Platform.OS === 'web') {
       try {
-        iframeRef.current?.contentWindow?.postMessage(
-          { type: 'DOCKING_CMD', ...dockingCommand.payload },
-          '*'
-        );
+        const targetOrigin = typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
+          ? window.location.origin
+          : null;
+        if (targetOrigin) {
+          iframeRef.current?.contentWindow?.postMessage(
+            { type: 'DOCKING_CMD', ...dockingCommand.payload },
+            targetOrigin
+          );
+        }
       } catch {
         // ignore during initial mount
       }
@@ -395,8 +405,9 @@ function PlatformWebView({
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const handler = (ev: MessageEvent) => {
       if (!onMsgRef.current) return;
-      if (iframeRef.current?.contentWindow && ev.source !== iframeRef.current.contentWindow) return;
-      if (ev.data && typeof ev.data === 'object') {
+      if (ev.origin !== window.location.origin) return;
+      if (!iframeRef.current?.contentWindow || ev.source !== iframeRef.current.contentWindow) return;
+      if (ev.data && typeof ev.data === 'object' && typeof ev.data.type === 'string') {
         onMsgRef.current(ev.data);
       }
     };
@@ -484,6 +495,8 @@ const AI_UNAVAILABLE_MSG =
   'AI functionality is temporarily unavailable while secure backend integration is pending.';
 
 function AIAssistant() {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 960;
   const { resolved } = useBioAnalyzerContext();
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([
@@ -492,13 +505,6 @@ function AIAssistant() {
   const [input, setInput] = useState('');
   const [loading] = useState(false);
   const scrollRef = useRef<any>(null);
-  const bounceAnim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.loop(Animated.sequence([
-      Animated.timing(bounceAnim, { toValue: -6, duration: 900, useNativeDriver: Platform.OS !== 'web', easing: Easing.inOut(Easing.ease) }),
-      Animated.timing(bounceAnim, { toValue: 0, duration: 900, useNativeDriver: Platform.OS !== 'web', easing: Easing.inOut(Easing.ease) }),
-    ])).start();
-  }, []);
   const send = () => {
     const text = input.trim();
     if (!text || loading) return;
@@ -508,16 +514,16 @@ function AIAssistant() {
   };
   return (
     <>
-      <Animated.View style={[styles.fabWrap, { transform: [{ translateY: bounceAnim }] }]}>
+      <View style={styles.fabWrap}>
         <TouchableOpacity testID="helixbot-open-button" style={styles.fab} onPress={() => setOpen(true)} activeOpacity={0.85}>
-          <DNAHelixAvatar size={52} pulse={!open} />
+          <Text style={styles.fabGlyph}>◈</Text>
+          <Text style={styles.fabLabel}>HelixBot</Text>
         </TouchableOpacity>
-        <View style={styles.fabBadge}><Text style={styles.fabBadgeText}>AI</Text></View>
-      </Animated.View>
+      </View>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
           <TouchableOpacity testID="helixbot-overlay" style={styles.modalOverlay} activeOpacity={1} onPress={() => setOpen(false)} />
-          <View testID="helixbot-drawer" style={styles.chatSheet}>
+          <View testID="helixbot-drawer" style={[styles.chatSheet, isDesktop && styles.chatSheetDesktop]}>
             <View style={styles.chatHeader}>
               <DNAHelixAvatar size={42} />
               <View style={{ flex: 1, marginLeft: 10 }}>
@@ -1426,7 +1432,7 @@ function build3DmolHTML(pdbText: string, style: string, colorScheme: string, lig
 <body>
 <div id="viewer"><div id="loading">Loading 3D structure…</div></div>
 <div id="info">Drag to rotate • Scroll to zoom • Right-drag to pan</div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.1.0/3Dmol-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.1.0/3Dmol-min.js" integrity="sha384-TxfnTy2TY3ms7kc3hVNjePx2ekn5oouyllBzqjsaZMmtran9oNs+yTKd0TY+x0eY" crossorigin="anonymous"></script>
 <script>
 window.onload = function() {
   try {
@@ -2024,7 +2030,7 @@ function MutantViewerTab() {
 <style>*{margin:0;padding:0}body{background:#020b12;width:100vw;height:100vh}</style>
 </head><body>
 <div id="viewer" style="width:100%;height:100%"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.1.0/3Dmol-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.1.0/3Dmol-min.js" integrity="sha384-TxfnTy2TY3ms7kc3hVNjePx2ekn5oouyllBzqjsaZMmtran9oNs+yTKd0TY+x0eY" crossorigin="anonymous"></script>
 <script>
 window.onload=function(){
   var viewer=$3Dmol.createViewer('viewer',{backgroundColor:'#020b12'});
@@ -4619,9 +4625,10 @@ export default function App() {
 }
 
 function HomeScreen() {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 960;
   const [tab, setTab] = useState<ToolKey>('gc');
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const allAdvanced = ADVANCED_TABS.map(t => t.key);
   const activeAdvanced = ADVANCED_TABS.find(t => t.key === tab);
 
   return (
@@ -4632,7 +4639,7 @@ function HomeScreen() {
           <View style={styles.logoIcon}><Text style={styles.logoGlyph}>⬡</Text></View>
           <View style={{ flex: 1 }}>
             <Text style={styles.logoText}>BioAnalyzer</Text>
-            <Text style={styles.tagline}>DNA · FASTA · MOTIF · PHYLO · 3D STRUCTURE</Text>
+            <Text style={styles.tagline} numberOfLines={1}>DNA · FASTA · MOTIF · PHYLO · 3D STRUCTURE</Text>
           </View>
           {/* Advanced Tools Dropdown Button */}
           <TouchableOpacity
@@ -4680,25 +4687,66 @@ function HomeScreen() {
           onPress={() => setDropdownOpen(false)} activeOpacity={1} />
       )}
 
-      <ScrollView testID="nav-tab-bar" horizontal showsHorizontalScrollIndicator={false} style={styles.tabBarScroll} contentContainerStyle={styles.tabBarContent}>
-        {TABS.map(t => { const active = tab === t.key; return (<TouchableOpacity key={t.key} testID={t.testID} style={[styles.tabBtn, active && styles.tabBtnActive]} onPress={() => { setTab(t.key as ToolKey); setDropdownOpen(false); }} activeOpacity={0.7}><Text style={[styles.tabIcon, active && styles.tabIconActive]}>{t.icon}</Text><Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{t.label}</Text></TouchableOpacity>); })}
-      </ScrollView>
-      <View style={{ flex: 1 }}>
-        {tab === 'gc' && <GCTab />}
-        {tab === 'rc' && <RCTab />}
-        {tab === 'trans' && <TranslateTab />}
-        {tab === 'align' && <AlignTab />}
-        {tab === 're' && <RETab />}
-        {tab === 'orf' && <ORFTab />}
-        {tab === 'primer' && <PrimerTab />}
-        {tab === 'codon' && <CodonTab />}
-        {tab === 'mw' && <MWTab />}
-        {tab === 'fasta' && <FastaTab />}
-        {tab === 'pdb' && <PDBTab />}
-        {tab === 'motif' && <MotifTab />}
-        {tab === 'phylo' && <PhyloTab />}
-        {tab === 'mutant' && <MutantViewerTab />}
-        {tab === 'dock' && <DockingTab />}
+      {!isDesktop && (
+        <ScrollView testID="nav-tab-bar" horizontal showsHorizontalScrollIndicator={false} style={styles.tabBarScroll} contentContainerStyle={styles.tabBarContent}>
+          {TABS.map(t => { const active = tab === t.key; return (<TouchableOpacity key={t.key} testID={t.testID} style={[styles.tabBtn, active && styles.tabBtnActive]} onPress={() => { setTab(t.key as ToolKey); setDropdownOpen(false); }} activeOpacity={0.7}><Text style={[styles.tabIcon, active && styles.tabIconActive]}>{t.icon}</Text><Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{t.label}</Text></TouchableOpacity>); })}
+        </ScrollView>
+      )}
+
+      <View style={[styles.workspaceBody, isDesktop && styles.workspaceBodyDesktop]}>
+        {isDesktop && (
+          <ScrollView testID="nav-tab-bar" style={styles.sidebar} contentContainerStyle={styles.sidebarContent} showsVerticalScrollIndicator={false}>
+            <Text style={styles.sidebarSection}>CORE TOOLS</Text>
+            {TABS.map(t => {
+              const active = tab === t.key;
+              return (
+                <TouchableOpacity
+                  key={t.key}
+                  testID={t.testID}
+                  style={[styles.sidebarItem, active && styles.sidebarItemActive]}
+                  onPress={() => { setTab(t.key as ToolKey); setDropdownOpen(false); }}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.sidebarIcon, active && styles.sidebarIconActive]}>{t.icon}</Text>
+                  <Text style={[styles.sidebarLabel, active && styles.sidebarLabelActive]}>{t.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+            <Text style={[styles.sidebarSection, { marginTop: 14 }]}>ADVANCED TOOLS</Text>
+            {ADVANCED_TABS.map(t => {
+              const active = tab === t.key;
+              return (
+                <TouchableOpacity
+                  key={t.key}
+                  testID={`sidebar-${t.testID}`}
+                  style={[styles.sidebarItem, active && styles.sidebarItemActive]}
+                  onPress={() => { setTab(t.key as ToolKey); setDropdownOpen(false); }}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.sidebarIcon, active && styles.sidebarIconActive]}>{t.icon}</Text>
+                  <Text style={[styles.sidebarLabel, active && styles.sidebarLabelActive]}>{t.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {tab === 'gc' && <GCTab />}
+          {tab === 'rc' && <RCTab />}
+          {tab === 'trans' && <TranslateTab />}
+          {tab === 'align' && <AlignTab />}
+          {tab === 're' && <RETab />}
+          {tab === 'orf' && <ORFTab />}
+          {tab === 'primer' && <PrimerTab />}
+          {tab === 'codon' && <CodonTab />}
+          {tab === 'mw' && <MWTab />}
+          {tab === 'fasta' && <FastaTab />}
+          {tab === 'pdb' && <PDBTab />}
+          {tab === 'motif' && <MotifTab />}
+          {tab === 'phylo' && <PhyloTab />}
+          {tab === 'mutant' && <MutantViewerTab />}
+          {tab === 'dock' && <DockingTab />}
+        </View>
       </View>
       <AIAssistant />
     </View>
@@ -4710,208 +4758,226 @@ function HomeScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
-  header: { paddingTop: 56, paddingHorizontal: 20, paddingBottom: 10 },
-  logoRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  logoIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: C.accentDim, borderWidth: 1, borderColor: C.accent, justifyContent: 'center', alignItems: 'center' },
-  logoGlyph: { fontSize: 18, color: C.accent },
-  logoText: { fontSize: 21, fontWeight: '700', color: C.white, letterSpacing: 0.8 },
-  tagline: { fontSize: 9, color: C.muted, letterSpacing: 1.5 },
+  workspaceBody: { flex: 1 },
+  workspaceBodyDesktop: { flexDirection: 'row' },
+  sidebar: { width: 224, flexGrow: 0, backgroundColor: C.surface, borderRightWidth: 1, borderRightColor: C.border },
+  sidebarContent: { paddingVertical: 14, paddingHorizontal: 10, paddingBottom: 32, gap: 2 },
+  sidebarSection: { fontSize: 10, color: C.muted, fontWeight: '700', letterSpacing: 1.0, paddingHorizontal: 10, paddingBottom: 6 },
+  sidebarItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 9, borderRadius: 6, borderLeftWidth: 2, borderLeftColor: 'transparent' },
+  sidebarItemActive: { backgroundColor: C.accentDim, borderLeftColor: C.accent },
+  sidebarIcon: { fontSize: 14, color: C.muted, width: 18, textAlign: 'center' },
+  sidebarIconActive: { color: C.accent },
+  sidebarLabel: { fontSize: 13, color: C.text, fontWeight: '600' },
+  sidebarLabelActive: { color: C.white, fontWeight: '700' },
+  chatSheetDesktop: { width: 420, maxWidth: 420, alignSelf: 'flex-end', marginRight: 24, marginBottom: 20, borderRadius: 10, borderWidth: 1 },
+  header: {
+    paddingTop: Platform.OS === 'web' ? 14 : 52,
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+    backgroundColor: C.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+  },
+  logoRow: { flexDirection: 'row', alignItems: 'center', gap: 10, width: '100%', maxWidth: 1120, alignSelf: 'center' },
+  logoIcon: { width: 32, height: 32, borderRadius: 6, backgroundColor: C.surface2, borderWidth: 1, borderColor: C.borderBright, justifyContent: 'center', alignItems: 'center' },
+  logoGlyph: { fontSize: 16, color: C.accent },
+  logoText: { fontSize: 18, fontWeight: '700', color: C.white, letterSpacing: 0.3 },
+  tagline: { fontSize: 10, color: C.muted, letterSpacing: 0.8 },
   tabBarScroll: { backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.border, flexGrow: 0 },
-  tabBarContent: { paddingHorizontal: 4 },
-  tabBtn: { alignItems: 'center', paddingVertical: 10, paddingHorizontal: 12, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  tabBarContent: { paddingHorizontal: 12, flexGrow: 1, justifyContent: Platform.OS === 'web' ? 'center' : 'flex-start' },
+  tabBtn: { alignItems: 'center', paddingVertical: 10, paddingHorizontal: 13, borderBottomWidth: 2, borderBottomColor: 'transparent' },
   tabBtnActive: { borderBottomColor: C.accent },
   tabIcon: { fontSize: 13, color: C.muted, marginBottom: 2 },
   tabIconActive: { color: C.accent },
-  tabLabel: { fontSize: 9, color: C.muted, fontWeight: '600', letterSpacing: 0.5 },
-  tabLabelActive: { color: C.accent },
-  tabContent: { padding: 16, paddingBottom: 100, gap: 16 },
-  card: { backgroundColor: C.surface, borderRadius: 16, borderWidth: 1, borderColor: C.border, padding: 18 },
-  pill: { alignSelf: 'flex-start', backgroundColor: C.accentDim, borderWidth: 1, borderColor: C.accent, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 10 },
-  pillText: { fontSize: 9, color: C.accent, fontWeight: '700', letterSpacing: 2 },
-  cardTitle: { fontSize: 19, fontWeight: '700', color: C.white, marginBottom: 5 },
-  cardDesc: { fontSize: 12, color: C.text, lineHeight: 19, marginBottom: 16, opacity: 0.7 },
-  inputLabel: { fontSize: 10, color: C.muted, fontWeight: '600', letterSpacing: 1.5, marginBottom: 5 },
-  input: { backgroundColor: '#030f1a', borderWidth: 1, borderColor: C.border, borderRadius: 10, padding: 12, color: C.accent, fontSize: 14, fontFamily: 'monospace', minHeight: 72, textAlignVertical: 'top' },
+  tabLabel: { fontSize: 11, color: C.muted, fontWeight: '600', letterSpacing: 0.2 },
+  tabLabelActive: { color: C.white },
+  tabContent: { padding: 18, paddingBottom: 96, gap: 16, width: '100%', maxWidth: 1120, alignSelf: 'center' },
+  card: { backgroundColor: C.surface, borderRadius: 8, borderWidth: 1, borderColor: C.border, padding: 18 },
+  pill: { alignSelf: 'flex-start', backgroundColor: C.surface2, borderWidth: 1, borderColor: C.borderBright, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 10 },
+  pillText: { fontSize: 10, color: C.accent, fontWeight: '700', letterSpacing: 0.8 },
+  cardTitle: { fontSize: 17, fontWeight: '700', color: C.white, marginBottom: 5 },
+  cardDesc: { fontSize: 13, color: C.muted, lineHeight: 19, marginBottom: 14 },
+  inputLabel: { fontSize: 11, color: C.muted, fontWeight: '600', letterSpacing: 0.6, marginBottom: 6 },
+  input: { backgroundColor: C.inputBg, borderWidth: 1, borderColor: C.border, borderRadius: 6, padding: 12, color: C.white, fontSize: 13, fontFamily: 'monospace', minHeight: 72, textAlignVertical: 'top' },
   inputError: { borderColor: C.warn },
-  errorText: { color: C.warn, fontSize: 11, marginTop: 5 },
+  errorText: { color: C.warn, fontSize: 12, marginTop: 5 },
   btnRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  btnPrimary: { flex: 1, backgroundColor: C.accent, borderRadius: 10, paddingVertical: 13, alignItems: 'center' },
-  btnPrimaryText: { color: '#020b12', fontWeight: '800', fontSize: 14, letterSpacing: 0.5 },
-  btnSecondary: { paddingHorizontal: 18, borderRadius: 10, borderWidth: 1, borderColor: C.border, justifyContent: 'center' },
-  btnSecondaryText: { color: C.muted, fontWeight: '600', fontSize: 13 },
-  exportBtn: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: C.borderBright, borderRadius: 10, paddingVertical: 10, backgroundColor: C.surface2 },
-  exportBtnText: { color: C.accent2, fontWeight: '700', fontSize: 13, letterSpacing: 0.5 },
+  btnPrimary: { flex: 1, backgroundColor: C.accent, borderRadius: 6, paddingVertical: 11, alignItems: 'center' },
+  btnPrimaryText: { color: C.bg, fontWeight: '700', fontSize: 13, letterSpacing: 0.2 },
+  btnSecondary: { paddingHorizontal: 16, borderRadius: 6, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface2, justifyContent: 'center' },
+  btnSecondaryText: { color: C.text, fontWeight: '600', fontSize: 13 },
+  exportBtn: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: C.borderBright, borderRadius: 6, paddingVertical: 9, paddingHorizontal: 14, backgroundColor: C.surface2 },
+  exportBtnText: { color: C.text, fontWeight: '600', fontSize: 12, letterSpacing: 0.2 },
   resultHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  resultTitle: { fontSize: 16, fontWeight: '700', color: C.white },
-  badge: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  badgeText: { fontSize: 10, fontWeight: '700', letterSpacing: 1 },
-  sectionTitle: { fontSize: 11, color: C.muted, letterSpacing: 1.5, marginBottom: 9 },
-  statsRow: { flexDirection: 'row', gap: 8, marginBottom: 18 },
-  statCard: { flex: 1, borderWidth: 1, borderRadius: 10, backgroundColor: '#030f1a', padding: 11, alignItems: 'center' },
-  statValue: { fontSize: 16, fontWeight: '800' },
-  statLabel: { fontSize: 9, color: C.muted, marginTop: 3, letterSpacing: 1 },
-  barLabel: { fontSize: 9, color: C.muted, textAlign: 'center', marginBottom: 7, letterSpacing: 1 },
-  barTrack: { height: 11, backgroundColor: C.atBar + '55', borderRadius: 6, overflow: 'hidden', position: 'relative' },
-  barFill: { height: '100%', backgroundColor: C.gcBar, borderRadius: 6 },
-  barDivider: { position: 'absolute', top: 0, bottom: 0, width: 1.5, backgroundColor: '#ffffff33' },
-  barLegend: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 5, marginBottom: 18 },
+  resultTitle: { fontSize: 15, fontWeight: '700', color: C.white },
+  badge: { borderWidth: 1, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 3 },
+  badgeText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
+  sectionTitle: { fontSize: 11, color: C.muted, fontWeight: '700', letterSpacing: 0.8, marginBottom: 9 },
+  statsRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+  statCard: { flex: 1, borderWidth: 1, borderRadius: 6, backgroundColor: C.inputBg, padding: 12, alignItems: 'center' },
+  statValue: { fontSize: 17, fontWeight: '700' },
+  statLabel: { fontSize: 10, color: C.muted, marginTop: 3, letterSpacing: 0.5 },
+  barLabel: { fontSize: 10, color: C.muted, textAlign: 'center', marginBottom: 7, letterSpacing: 0.5 },
+  barTrack: { height: 10, backgroundColor: C.atBar, borderRadius: 4, overflow: 'hidden', position: 'relative' },
+  barFill: { height: '100%', backgroundColor: C.gcBar, borderRadius: 4 },
+  barDivider: { position: 'absolute', top: 0, bottom: 0, width: 1.5, backgroundColor: '#ffffff55' },
+  barLegend: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 5, marginBottom: 16 },
   barLegendText: { fontSize: 11, fontWeight: '700' },
-  barCutoff: { fontSize: 9, color: '#ffffff33' },
-  baseRow: { flexDirection: 'row', gap: 7, marginBottom: 18 },
-  baseTag: { flex: 1, borderWidth: 1, borderRadius: 8, backgroundColor: '#030f1a', padding: 9, alignItems: 'center', gap: 3 },
+  barCutoff: { fontSize: 10, color: C.muted },
+  baseRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  baseTag: { flex: 1, borderWidth: 1, borderRadius: 6, backgroundColor: C.inputBg, padding: 10, alignItems: 'center', gap: 3 },
   baseDot: { width: 7, height: 7, borderRadius: 4 },
-  baseLabel: { fontSize: 15, fontWeight: '800' },
+  baseLabel: { fontSize: 14, fontWeight: '700' },
   baseCount: { fontSize: 12, color: C.white, fontWeight: '600' },
-  basePct: { fontSize: 9, color: C.muted },
-  tmCard: { backgroundColor: '#030f1a', borderWidth: 1, borderColor: C.border + '88', borderRadius: 10, padding: 13, alignItems: 'center' },
-  tmLabel: { fontSize: 10, color: C.muted, letterSpacing: 1, marginBottom: 5 },
-  tmValue: { fontSize: 26, fontWeight: '800', color: C.purple },
-  tmNote: { fontSize: 9, color: C.muted, marginTop: 3 },
-  monoBox: { backgroundColor: '#030f1a', borderRadius: 8, borderWidth: 1, borderColor: C.border, padding: 12 },
-  monoLabel: { fontSize: 9, fontWeight: '700', letterSpacing: 1.5, marginBottom: 6 },
-  monoSeq: { fontFamily: 'monospace', fontSize: 14, letterSpacing: 1 },
+  basePct: { fontSize: 10, color: C.muted },
+  tmCard: { backgroundColor: C.inputBg, borderWidth: 1, borderColor: C.border, borderRadius: 6, padding: 14, alignItems: 'center' },
+  tmLabel: { fontSize: 11, color: C.muted, letterSpacing: 0.5, marginBottom: 5 },
+  tmValue: { fontSize: 24, fontWeight: '700', color: C.white },
+  tmNote: { fontSize: 11, color: C.muted, marginTop: 4 },
+  monoBox: { backgroundColor: C.inputBg, borderRadius: 6, borderWidth: 1, borderColor: C.border, padding: 12 },
+  monoLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.8, marginBottom: 6 },
+  monoSeq: { fontFamily: 'monospace', fontSize: 13, letterSpacing: 0.6 },
   codonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
-  codonCell: { borderWidth: 1, borderRadius: 7, padding: 8, alignItems: 'center', minWidth: 56 },
+  codonCell: { borderWidth: 1, borderRadius: 5, padding: 8, alignItems: 'center', minWidth: 56 },
   codonText: { fontFamily: 'monospace', fontSize: 11, color: C.muted },
   codonAA: { fontSize: 11, fontWeight: '700', marginTop: 2 },
-  alignBox: { backgroundColor: '#030f1a', borderRadius: 8, borderWidth: 1, borderColor: C.border, padding: 12, marginVertical: 12 },
-  alignSeq: { fontFamily: 'monospace', fontSize: 13, letterSpacing: 1 },
-  alignMid: { fontFamily: 'monospace', fontSize: 13, letterSpacing: 1, color: C.green },
+  alignBox: { backgroundColor: C.inputBg, borderRadius: 6, borderWidth: 1, borderColor: C.border, padding: 12, marginVertical: 12 },
+  alignSeq: { fontFamily: 'monospace', fontSize: 13, letterSpacing: 0.8 },
+  alignMid: { fontFamily: 'monospace', fontSize: 13, letterSpacing: 0.8, color: C.green },
   legendRow: { flexDirection: 'row', gap: 16 },
   legendItem: { fontSize: 11, color: C.muted },
   enzymeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: C.border, paddingVertical: 11 },
   enzymeName: { fontSize: 14, fontWeight: '700', color: C.white },
-  enzymeSite: { fontFamily: 'monospace', fontSize: 11, color: C.accent, marginTop: 2 },
-  enzymeCount: { fontSize: 18, fontWeight: '800', color: C.accent },
-  enzymePos: { fontSize: 10, color: C.muted, marginTop: 2 },
+  enzymeSite: { fontFamily: 'monospace', fontSize: 12, color: C.accent, marginTop: 2 },
+  enzymeCount: { fontSize: 16, fontWeight: '700', color: C.white },
+  enzymePos: { fontSize: 11, color: C.muted, marginTop: 2 },
   orfRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: C.border, paddingVertical: 11 },
   orfLeft: { gap: 5 },
   orfRight: { alignItems: 'flex-end' },
-  frameTag: { borderWidth: 1, borderRadius: 5, paddingHorizontal: 7, paddingVertical: 2, alignSelf: 'flex-start' },
-  frameTagText: { fontSize: 10, fontWeight: '700', letterSpacing: 1 },
-  orfPos: { fontSize: 11, color: C.muted },
-  orfLen: { fontSize: 16, fontWeight: '800', color: C.white },
-  orfAA: { fontSize: 10, color: C.muted, marginTop: 1 },
-  primerCard: { borderWidth: 1, borderRadius: 10, backgroundColor: '#030f1a', padding: 13 },
+  frameTag: { borderWidth: 1, borderRadius: 4, paddingHorizontal: 7, paddingVertical: 2, alignSelf: 'flex-start' },
+  frameTagText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
+  orfPos: { fontSize: 12, color: C.muted },
+  orfLen: { fontSize: 15, fontWeight: '700', color: C.white },
+  orfAA: { fontSize: 11, color: C.muted, marginTop: 1 },
+  primerCard: { borderWidth: 1, borderRadius: 6, backgroundColor: C.inputBg, padding: 13 },
   primerHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 },
-  primerLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 1 },
-  warnTag: { backgroundColor: '#ff6b6b22', borderWidth: 1, borderColor: C.warn, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 },
-  warnTagText: { fontSize: 9, color: C.warn, fontWeight: '700' },
+  primerLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
+  warnTag: { backgroundColor: C.warnDim, borderWidth: 1, borderColor: C.warn, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
+  warnTagText: { fontSize: 10, color: C.warn, fontWeight: '700' },
   primerStats: { flexDirection: 'row', gap: 14, marginTop: 8 },
   primerStat: { fontSize: 11, color: C.muted },
   ampLen: { fontSize: 12, color: C.muted },
-  codonTableHeader: { flexDirection: 'row', paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: C.border, marginBottom: 2 },
-  codonTH: { fontSize: 9, color: C.muted, fontWeight: '700', letterSpacing: 1 },
-  codonTableRow: { flexDirection: 'row', paddingVertical: 6, paddingHorizontal: 4, borderRadius: 4 },
+  codonTableHeader: { flexDirection: 'row', paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: C.border, marginBottom: 2 },
+  codonTH: { fontSize: 10, color: C.muted, fontWeight: '700', letterSpacing: 0.6 },
+  codonTableRow: { flexDirection: 'row', paddingVertical: 7, paddingHorizontal: 6, borderRadius: 4 },
   codonTD: { fontSize: 12, color: C.text },
-  mwDetail: { backgroundColor: '#030f1a', borderRadius: 10, borderWidth: 1, borderColor: C.border, padding: 12, marginBottom: 12, gap: 8 },
+  mwDetail: { backgroundColor: C.inputBg, borderRadius: 6, borderWidth: 1, borderColor: C.border, padding: 12, marginBottom: 12, gap: 8 },
   mwRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  mwBase: { fontSize: 14, fontWeight: '800', width: 16 },
+  mwBase: { fontSize: 14, fontWeight: '700', width: 16 },
   mwCount: { flex: 1, fontSize: 12, color: C.muted },
   mwMass: { fontSize: 12, color: C.white, fontWeight: '600' },
-  uploadBox: { borderWidth: 2, borderColor: C.border, borderStyle: 'dashed', borderRadius: 12, padding: 28, alignItems: 'center', marginBottom: 4, backgroundColor: '#030f1a' },
-  uploadIcon: { fontSize: 36, marginBottom: 8 },
-  uploadText: { fontSize: 14, color: C.accent, fontWeight: '600', marginBottom: 4, textAlign: 'center' },
+  uploadBox: { borderWidth: 1, borderColor: C.borderBright, borderStyle: 'dashed', borderRadius: 6, padding: 24, alignItems: 'center', marginBottom: 4, backgroundColor: C.inputBg },
+  uploadIcon: { fontSize: 26, marginBottom: 8 },
+  uploadText: { fontSize: 14, color: C.white, fontWeight: '600', marginBottom: 4, textAlign: 'center' },
   uploadSub: { fontSize: 11, color: C.muted },
-  fastaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: C.border, paddingVertical: 10, borderWidth: 1, borderColor: 'transparent', borderRadius: 8, paddingHorizontal: 6, marginBottom: 2 },
+  fastaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: C.border, paddingVertical: 10, borderWidth: 1, borderColor: 'transparent', borderRadius: 6, paddingHorizontal: 8, marginBottom: 2 },
   fastaLeft: { flex: 1, gap: 3 }, fastaRight: { alignItems: 'flex-end', minWidth: 60 },
   fastaId: { fontSize: 13, fontWeight: '700', color: C.white },
   fastaDesc: { fontSize: 11, color: C.muted },
-  fastaLen: { fontSize: 15, fontWeight: '800', color: C.accent },
-  fastaLenUnit: { fontSize: 9, color: C.muted },
-  fastaGC: { fontSize: 10, color: C.gold, marginTop: 2 },
-  typeBadge: { borderWidth: 1, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, alignSelf: 'flex-start' },
-  typeBadgeText: { fontSize: 9, fontWeight: '700', letterSpacing: 1 },
-  modeBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: C.border, alignItems: 'center' },
+  fastaLen: { fontSize: 14, fontWeight: '700', color: C.accent },
+  fastaLenUnit: { fontSize: 10, color: C.muted },
+  fastaGC: { fontSize: 11, color: C.gold, marginTop: 2 },
+  typeBadge: { borderWidth: 1, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, alignSelf: 'flex-start' },
+  typeBadgeText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
+  modeBtn: { flex: 1, paddingVertical: 8, borderRadius: 6, borderWidth: 1, borderColor: C.border, backgroundColor: C.inputBg, alignItems: 'center' },
   modeBtnActive: { backgroundColor: C.accent, borderColor: C.accent },
-  modeBtnText: { fontSize: 11, fontWeight: '700', color: C.muted },
-  glContainer: { borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: C.borderBright, position: 'relative' },
-  glCanvas: { width: '100%', height: 300 },
+  modeBtnText: { fontSize: 12, fontWeight: '600', color: C.text },
+  glContainer: { borderRadius: 6, overflow: 'hidden', borderWidth: 1, borderColor: C.border, position: 'relative' },
+  glCanvas: { width: '100%', height: 320 },
   glOverlay: { position: 'absolute', bottom: 8, right: 10 },
-  glHint: { color: C.muted, fontSize: 10, letterSpacing: 1 },
+  glHint: { color: C.muted, fontSize: 10, letterSpacing: 0.5 },
   zoomRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  zoomBtn: { flex: 1, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: C.borderBright, alignItems: 'center', backgroundColor: C.surface2 },
-  zoomBtnText: { fontSize: 11, color: C.accent, fontWeight: '600' },
-  seqPickerBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface2 },
+  zoomBtn: { flex: 1, paddingVertical: 9, borderRadius: 6, borderWidth: 1, borderColor: C.borderBright, alignItems: 'center', backgroundColor: C.surface2 },
+  zoomBtnText: { fontSize: 12, color: C.text, fontWeight: '600' },
+  seqPickerBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 6, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface2 },
   seqPickerBtnActive: { backgroundColor: C.accent, borderColor: C.accent },
-  seqPickerText: { fontSize: 12, color: C.muted, fontWeight: '600' },
+  seqPickerText: { fontSize: 12, color: C.text, fontWeight: '600' },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, marginBottom: 4 },
-  toggleBox: { width: 22, height: 22, borderRadius: 5, borderWidth: 2, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+  toggleBox: { width: 20, height: 20, borderRadius: 4, borderWidth: 1.5, borderColor: C.borderBright, alignItems: 'center', justifyContent: 'center' },
   toggleLabel: { flex: 1, fontSize: 12, color: C.text },
   motifSection: { borderTopWidth: 1, borderTopColor: C.border, paddingTop: 12 },
-  hitTag: { borderWidth: 1, borderColor: C.accent + '55', borderRadius: 5, paddingHorizontal: 7, paddingVertical: 3, backgroundColor: C.accentDim },
+  hitTag: { borderWidth: 1, borderColor: C.borderBright, borderRadius: 4, paddingHorizontal: 7, paddingVertical: 3, backgroundColor: C.accentDim },
   hitTagText: { fontSize: 11, color: C.accent, fontFamily: 'monospace' },
   treeLeaf: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
-  treeBar: { height: 12, borderRadius: 3, minWidth: 4 },
+  treeBar: { height: 10, borderRadius: 2, minWidth: 4 },
   treeLeafLabel: { fontSize: 12, color: C.text, fontFamily: 'monospace' },
   treeBranch: { fontSize: 12, color: C.muted, fontFamily: 'monospace', marginBottom: 2 },
-  matCell: { width: 52, height: 36, alignItems: 'center', justifyContent: 'center', borderWidth: 0.5, borderColor: C.border + '44', textAlign: 'center' },
-  fabWrap: { position: 'absolute', bottom: 30, right: 20, alignItems: 'center' },
-  fab: { shadowColor: C.accent, shadowOpacity: 0.6, shadowRadius: 12, shadowOffset: { width: 0, height: 0 }, elevation: 10 },
-  fabBadge: { position: 'absolute', top: -2, right: -2, backgroundColor: C.accent2, borderRadius: 8, paddingHorizontal: 5, paddingVertical: 1 },
-  fabBadgeText: { fontSize: 8, color: C.bg, fontWeight: '900' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
-  chatSheet: { backgroundColor: C.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, borderColor: C.borderBright, maxHeight: '80%' },
-  chatHeader: { flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: C.border },
-  chatTitle: { fontSize: 16, fontWeight: '700', color: C.white },
-  chatSubtitle: { fontSize: 10, color: C.muted, letterSpacing: 1 },
-  chatClose: { padding: 4, minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' },
+  matCell: { width: 52, height: 36, alignItems: 'center', justifyContent: 'center', borderWidth: 0.5, borderColor: C.border, textAlign: 'center' },
+  fabWrap: { position: 'absolute', bottom: 20, right: 20, alignItems: 'center' },
+  fab: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.surface2, borderWidth: 1, borderColor: C.borderBright, borderRadius: 6, paddingHorizontal: 14, paddingVertical: 10 },
+  fabGlyph: { fontSize: 14, color: C.accent, fontWeight: '700' },
+  fabLabel: { fontSize: 12, color: C.white, fontWeight: '600', letterSpacing: 0.3 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(2,11,18,0.65)' },
+  chatSheet: { backgroundColor: C.surface, borderTopLeftRadius: 10, borderTopRightRadius: 10, borderTopWidth: 1, borderColor: C.borderBright, maxHeight: '80%', width: '100%', maxWidth: 720, alignSelf: 'center' },
+  chatHeader: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1, borderBottomColor: C.border },
+  chatTitle: { fontSize: 15, fontWeight: '700', color: C.white },
+  chatSubtitle: { fontSize: 10, color: C.muted, letterSpacing: 0.6 },
+  chatClose: { minWidth: 28, minHeight: 28, alignItems: 'center', justifyContent: 'center', padding: 4 },
   chatMsgs: { maxHeight: 340 },
   msgRow: { marginBottom: 8 },
   msgRowUser: { alignItems: 'flex-end' },
-  msgBubble: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', backgroundColor: C.surface2, borderRadius: 12, padding: 10, maxWidth: '88%', borderWidth: 1, borderColor: C.border },
+  msgBubble: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', backgroundColor: C.surface2, borderRadius: 6, padding: 10, maxWidth: '88%', borderWidth: 1, borderColor: C.border },
   msgUser: { backgroundColor: C.accent, borderColor: C.accent },
   msgBot: {},
   msgText: { fontSize: 13, color: C.text, lineHeight: 19, flexShrink: 1 },
   chatInputRow: { flexDirection: 'row', alignItems: 'flex-end', padding: 12, gap: 8, borderTopWidth: 1, borderTopColor: C.border },
-  chatInput: { flex: 1, backgroundColor: '#030f1a', borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 10, color: C.white, fontSize: 13, maxHeight: 80 },
-  sendBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: C.accent, justifyContent: 'center', alignItems: 'center' },
-  sendBtnText: { color: C.bg, fontSize: 18, fontWeight: '900' },
+  chatInput: { flex: 1, backgroundColor: C.inputBg, borderWidth: 1, borderColor: C.border, borderRadius: 6, padding: 10, color: C.white, fontSize: 13, maxHeight: 80 },
+  sendBtn: { width: 38, height: 38, borderRadius: 6, backgroundColor: C.accent, justifyContent: 'center', alignItems: 'center' },
+  sendBtnText: { color: C.bg, fontSize: 16, fontWeight: '800' },
   // ─── Dropdown + Advanced button styles ───
   advBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: C.accent,
-    borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: C.accentDim
+    flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: C.borderBright,
+    borderRadius: 6, paddingHorizontal: 11, paddingVertical: 6, backgroundColor: C.surface2
   },
-  advBtnTxt: { fontSize: 11, color: C.accent, fontWeight: '700' },
-  advBtnArrow: { fontSize: 9, color: C.accent, marginLeft: 2 },
+  advBtnTxt: { fontSize: 12, color: C.text, fontWeight: '600' },
+  advBtnArrow: { fontSize: 9, color: C.muted, marginLeft: 2 },
   dropdown: {
-    position: 'absolute', top: 96, right: 12, left: 12, maxHeight: '72%' as any, backgroundColor: C.surface,
-    borderWidth: 1, borderColor: C.borderBright, borderRadius: 14, zIndex: 999,
-    shadowColor: C.accent, shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 4 },
-    elevation: 20, paddingVertical: 6
+    position: 'absolute', top: Platform.OS === 'web' ? 58 : 104, right: 16, width: 280, maxWidth: '90%', maxHeight: '72%' as any, backgroundColor: C.surface,
+    borderWidth: 1, borderColor: C.borderBright, borderRadius: 8, zIndex: 999,
+    elevation: 12, paddingVertical: 6
   },
   dropdownTitle: {
-    fontSize: 9, color: C.muted, fontWeight: '700', letterSpacing: 2,
-    paddingHorizontal: 16, paddingVertical: 6
+    fontSize: 10, color: C.muted, fontWeight: '700', letterSpacing: 1.0,
+    paddingHorizontal: 14, paddingVertical: 8
   },
   dropdownItem: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16,
-    paddingVertical: 10, borderRadius: 8, marginHorizontal: 6
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14,
+    paddingVertical: 11, borderRadius: 6, marginHorizontal: 6
   },
   dropdownItemActive: { backgroundColor: C.accentDim },
-  dropdownIcon: { fontSize: 20 },
-  dropdownLabel: { flex: 1, fontSize: 14, fontWeight: '600', color: C.text },
+  dropdownIcon: { fontSize: 15, color: C.accent },
+  dropdownLabel: { flex: 1, fontSize: 13, fontWeight: '600', color: C.text },
   dropdownClose: {
-    alignItems: 'center', paddingVertical: 10, marginTop: 4,
+    alignItems: 'center', paddingVertical: 9, marginTop: 4,
     borderTopWidth: 1, borderTopColor: C.border
   },
   dropdownCloseTxt: { fontSize: 12, color: C.muted },
   dropdownOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 998 },
-  webviewContainer: { borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: C.borderBright, height: 320 },
-  webview: { flex: 1, backgroundColor: '#020b12' },
-  webviewLoading: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#020b12', alignItems: 'center', justifyContent: 'center' },
+  webviewContainer: { borderRadius: 6, overflow: 'hidden', borderWidth: 1, borderColor: C.border, height: Platform.OS === 'web' ? 460 : 320 },
+  webview: { flex: 1, backgroundColor: C.bg },
+  webviewLoading: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   webviewHint: { alignItems: 'center', paddingVertical: 6 },
-  webviewHintTxt: { color: C.muted, fontSize: 10, letterSpacing: 0.5 },
-  resBadge: { borderWidth: 1, borderColor: C.border, borderRadius: 8, padding: 8, alignItems: 'center', minWidth: 52, backgroundColor: C.surface2 },
+  webviewHintTxt: { color: C.muted, fontSize: 11, letterSpacing: 0.3 },
+  resBadge: { borderWidth: 1, borderColor: C.border, borderRadius: 6, padding: 8, alignItems: 'center', minWidth: 52, backgroundColor: C.surface2 },
   resBadgeTop: { fontSize: 11, fontWeight: '700', color: C.text },
-  resBadgeBot: { fontSize: 9, color: C.muted, marginTop: 2 },
-  infoBox: { backgroundColor: '#030f1a', borderRadius: 10, borderWidth: 1, borderColor: C.border, padding: 12, alignItems: 'center', marginTop: 12 },
-  infoLabel: { fontSize: 9, color: C.muted, letterSpacing: 1.5, marginBottom: 4 },
-  infoValue: { fontSize: 22, fontWeight: '800', color: C.accent },
-  infoSub: { fontSize: 10, color: C.muted, marginTop: 3 },
-  effectCard: { flex: 1, backgroundColor: '#030f1a', borderRadius: 8, borderWidth: 1, borderColor: C.border, padding: 10, alignItems: 'center' },
-  effectValue: { fontSize: 13, fontWeight: '800', color: C.accent },
-  effectLabel: { fontSize: 9, color: C.muted, marginTop: 3, textAlign: 'center' },
-  noticeBox: { backgroundColor: '#1a0a0a', borderRadius: 8, borderWidth: 1, borderColor: '#ff6b6b44', padding: 10, marginTop: 8 },
-  noticeTxt: { fontSize: 10, color: C.warn, lineHeight: 15 },
+  resBadgeBot: { fontSize: 10, color: C.muted, marginTop: 2 },
+  infoBox: { backgroundColor: C.inputBg, borderRadius: 6, borderWidth: 1, borderColor: C.border, padding: 12, alignItems: 'center', marginTop: 12 },
+  infoLabel: { fontSize: 10, color: C.muted, letterSpacing: 0.8, marginBottom: 4 },
+  infoValue: { fontSize: 20, fontWeight: '700', color: C.accent },
+  infoSub: { fontSize: 11, color: C.muted, marginTop: 3 },
+  effectCard: { flex: 1, backgroundColor: C.inputBg, borderRadius: 6, borderWidth: 1, borderColor: C.border, padding: 10, alignItems: 'center' },
+  effectValue: { fontSize: 13, fontWeight: '700', color: C.accent },
+  effectLabel: { fontSize: 10, color: C.muted, marginTop: 3, textAlign: 'center' },
+  noticeBox: { backgroundColor: C.warnDim, borderRadius: 6, borderWidth: 1, borderColor: C.warn, padding: 10, marginTop: 8 },
+  noticeTxt: { fontSize: 11, color: C.warn, lineHeight: 16 },
 });

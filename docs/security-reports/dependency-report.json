@@ -1,0 +1,457 @@
+{
+  "schema_version": "1.0.0",
+  "phase": "Phase 9.3 \u2014 Dependency & Secret Scanning",
+  "generated_at_utc": "2026-12-11T22:22:24Z",
+  "repository": {
+    "name": "Harshav-info/Bio-analyzer-app",
+    "branch": "feat/selenium-e2e-framework",
+    "head_commit": "b1c5ee6dc446e6a9aa22572c9aeb3568c6d512a9",
+    "backend_location_wsl": "/home/arshav_/BioAnalyzer-Backend",
+    "backend_conda_env": "bioanalyzer-rosetta"
+  },
+  "executive_summary": {
+    "overall_risk_rating": "LOW",
+    "unique_vulnerabilities_total": 2,
+    "severity_breakdown": {
+      "critical": 0,
+      "high": 0,
+      "medium_or_moderate": 2,
+      "low": 0,
+      "info": 0
+    },
+    "affected_packages_total": 1,
+    "python_vulnerabilities_total": 0,
+    "npm_vulnerabilities_unique_cves": 2,
+    "npm_audit_affected_tree_nodes": 3,
+    "real_secrets_in_git_or_repo": 0,
+    "synthetic_test_fixture_secret_alerts": 5,
+    "real_local_untracked_env_secrets": 1,
+    "scanners_completed": 4,
+    "scanners_incomplete": 1,
+    "scanners_ci_only_deferred": 1
+  },
+  "scanners": {
+    "npm_audit": {
+      "status": "COMPLETED",
+      "version": "npm 11.8.0 (Node.js v24.13.1)",
+      "targets": [
+        "expo/package.json",
+        "expo/package-lock.json"
+      ],
+      "full_audit": {
+        "exit_code": 1,
+        "dependencies": {
+          "prod": 509,
+          "dev": 0,
+          "optional": 23,
+          "peer": 0,
+          "peerOptional": 0,
+          "total": 531
+        },
+        "vulnerabilities": {
+          "info": 0,
+          "low": 0,
+          "moderate": 3,
+          "high": 0,
+          "critical": 0,
+          "total": 3
+        },
+        "affected_tree_nodes": [
+          "@expo/fingerprint",
+          "expo",
+          "minimatch"
+        ]
+      },
+      "prod_audit": {
+        "exit_code": 1,
+        "dependencies": {
+          "prod": 509,
+          "dev": 0,
+          "optional": 23,
+          "peer": 0,
+          "peerOptional": 0,
+          "total": 531
+        },
+        "vulnerabilities": {
+          "info": 0,
+          "low": 0,
+          "moderate": 3,
+          "high": 0,
+          "critical": 0,
+          "total": 3
+        },
+        "affected_tree_nodes": [
+          "@expo/fingerprint",
+          "expo",
+          "minimatch"
+        ]
+      }
+    },
+    "pip_audit": {
+      "status": "COMPLETED",
+      "version": "pip-audit 2.10.1 (isolated WSL venv ~/.venvs/pip-audit)",
+      "targets": {
+        "root_requirements": {
+          "path": "requirements.txt",
+          "exit_code": 0,
+          "packages_audited": 33,
+          "vulnerable_packages": 0,
+          "total_vulnerabilities": 0,
+          "skipped_packages": 0
+        },
+        "e2e_requirements": {
+          "path": "e2e/requirements.txt",
+          "exit_code": 0,
+          "packages_audited": 22,
+          "vulnerable_packages": 0,
+          "total_vulnerabilities": 0,
+          "skipped_packages": 0
+        },
+        "wsl_backend_conda_freeze": {
+          "path": "/tmp/phase93-scans/backend-requirements-freeze.txt (temporary snapshot of bioanalyzer-rosetta)",
+          "flags": "--no-deps --disable-pip",
+          "exit_code": 0,
+          "packages_audited": 87,
+          "vulnerable_packages": 0,
+          "total_vulnerabilities": 0,
+          "skipped_packages": 0,
+          "note": "Initial pip-resolving run failed on native `pycairo` wheel metadata generation; re-run with `--no-deps --disable-pip` audited all 87 exact pinned packages directly against PyPI/OSV with 0 skipped."
+        }
+      }
+    },
+    "trivy": {
+      "status": "COMPLETED",
+      "version": "Trivy 0.77.0 (WSL ~/.local/bin/trivy, trivy-db:2)",
+      "targets": {
+        "main_repo": {
+          "scanners": [
+            "vuln",
+            "secret"
+          ],
+          "exit_code": 0,
+          "vulnerabilities_count": 2,
+          "secrets_count": 2,
+          "note": "Scanned via clean local ext4 clone of exact HEAD (b1c5ee6) to avoid WSL 9P /mnt/c NTFS traversal bottleneck."
+        },
+        "wsl_backend_source": {
+          "scanners": [
+            "vuln",
+            "secret"
+          ],
+          "exit_code": 0,
+          "vulnerabilities_count": 0,
+          "secrets_count": 0
+        },
+        "wsl_backend_packages_freeze": {
+          "scanners": [
+            "vuln"
+          ],
+          "exit_code": 0,
+          "vulnerabilities_count": 0,
+          "secrets_count": 0
+        }
+      }
+    },
+    "gitleaks": {
+      "status": "COMPLETED",
+      "version": "Gitleaks 8.30.1 (WSL ~/.local/bin/gitleaks, --redact enabled)",
+      "targets": {
+        "main_repo_git_history": {
+          "exit_code": 1,
+          "raw_alerts": 4,
+          "real_secrets": 0,
+          "synthetic_test_fixtures": 4
+        },
+        "main_repo_working_tree": {
+          "exit_code": 1,
+          "raw_alerts": 4,
+          "real_secrets": 0,
+          "synthetic_test_fixtures": 4
+        },
+        "wsl_backend_directory": {
+          "exit_code": 1,
+          "raw_alerts": 1,
+          "real_local_untracked_env_secrets": 1,
+          "synthetic_test_fixtures": 0
+        }
+      }
+    },
+    "owasp_dependency_check": {
+      "status": "INSTALLED_INCOMPLETE",
+      "version": "OWASP Dependency-Check CLI 13.0.0 (WSL ~/.local/opt/dependency-check, OpenJDK 21.0.13.1)",
+      "exit_code": 13,
+      "reason": "NVD_API_KEY is not configured in this environment and no local NVD H2 database cache exists; `--noupdate` exited with code 13 (`Autoupdate is disabled and the database does not exist`).",
+      "error_excerpt": "[ERROR] One or more fatal errors occurred\n[ERROR] Autoupdate is disabled and the database does not exist",
+      "recommended_command": "NVD_API_KEY=<your-key> dependency-check --project BioAnalyzer --scan expo/package-lock.json --scan requirements.txt --scan e2e/requirements.txt --nvdApiKey \"$NVD_API_KEY\" --format JSON --out /tmp/phase93-scans/owasp-dc-report.json"
+    },
+    "github_dependency_review": {
+      "status": "CI_ONLY_NOT_RUN_LOCALLY",
+      "reason": "GitHub Dependency Review (`actions/dependency-review-action`) runs only on GitHub Pull Requests; workflow modification is out of scope for Phase 9.3."
+    }
+  },
+  "dependency_inventory": {
+    "frontend_npm": {
+      "manifest": "expo/package.json",
+      "lockfile": "expo/package-lock.json",
+      "direct_dependencies": 12,
+      "direct_dev_dependencies": 3,
+      "total_lockfile_packages_audited": 531,
+      "prod_packages": 509,
+      "optional_packages": 23,
+      "key_direct_packages": {
+        "@expo/metro-runtime": "~58.0.19",
+        "@supabase/supabase-js": "^2.120.0",
+        "expo": "~58.1.2",
+        "expo-document-picker": "~58.0.5",
+        "expo-file-system": "~58.0.16",
+        "expo-sqlite": "~58.0.18",
+        "react": "19.3.0",
+        "react-dom": "19.3.0",
+        "react-native": "0.88.1",
+        "react-native-url-polyfill": "^4.0.0",
+        "react-native-web": "^0.21.4",
+        "react-native-webview": "14.0.1"
+      }
+    },
+    "python_root": {
+      "manifest": "requirements.txt",
+      "direct_specs": [
+        "streamlit>=1.35",
+        "pandas",
+        "requests"
+      ],
+      "resolved_packages_audited": 33
+    },
+    "python_e2e": {
+      "manifest": "e2e/requirements.txt",
+      "direct_specs": [
+        "selenium==4.55.0",
+        "pytest==9.2.0",
+        "pytest-rerunfailures==16.7",
+        "openpyxl==3.1.5"
+      ],
+      "resolved_packages_audited": 22
+    },
+    "python_wsl_backend": {
+      "environment": "Conda bioanalyzer-rosetta (WSL /home/arshav_/miniconda3/envs/bioanalyzer-rosetta)",
+      "manifest_in_backend_repo": false,
+      "installed_pip_packages_audited": 87,
+      "key_runtime_packages": [
+        "biopython==1.88",
+        "cryptography==51.0.1",
+        "fastapi==0.166.0",
+        "httpx==0.28.1",
+        "numpy==2.4.6",
+        "OpenMM==8.6.1",
+        "pydantic==2.14.4",
+        "PyJWT==2.15.1",
+        "rdkit==2026.3.1",
+        "requests==2.34.2",
+        "scipy==1.17.1",
+        "starlette==1.10.0",
+        "supabase==2.34.1",
+        "uvicorn==0.56.0",
+        "vina==1.2.7"
+      ]
+    }
+  },
+  "vulnerabilities": [
+    {
+      "id": "CVE-2026-118764",
+      "ghsa_id": "GHSA-g3hv-75wg-m249",
+      "npm_advisory_id": 1244623,
+      "ecosystem": "npm",
+      "manifest": "expo/package-lock.json",
+      "package": "minimatch",
+      "installed_version": "10.2.6",
+      "dependency_type": "transitive",
+      "dependency_chain": "expo@58.1.2 -> @expo/fingerprint@0.22.0 -> minimatch@10.2.6",
+      "severity": "MEDIUM",
+      "npm_severity": "moderate",
+      "cvss_score": null,
+      "cvss_vector": null,
+      "cwe_ids": [
+        "CWE-405"
+      ],
+      "title": "minimatch: Denial of Service via crafted glob pattern expansion (globparts amplification)",
+      "fixed_version": "11.0.1 (11.0.8+ resolves both minimatch CVEs)",
+      "detected_by": [
+        "npm audit (full & prod)",
+        "Trivy 0.77.0"
+      ],
+      "exploitability_assessment": "LOW (Build-time / CLI tooling only). @expo/fingerprint is an Expo build/fingerprint tool and is not bundled into or executed by the browser client runtime in expo/dist/.",
+      "recommended_action": "Do NOT run `npm audit fix --force` (it proposes a breaking SemVer downgrade to expo@52.0.49). Track upstream @expo/fingerprint release updating minimatch >= 11.0.8, or test an explicit package.json npm override in a dedicated dependency-upgrade PR.",
+      "references": [
+        "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+        "https://avd.aquasec.com/nvd/cve-2026-118764"
+      ]
+    },
+    {
+      "id": "CVE-2026-140006",
+      "ghsa_id": "GHSA-c859-jr93-m5j4",
+      "npm_advisory_id": 1251034,
+      "ecosystem": "npm",
+      "manifest": "expo/package-lock.json",
+      "package": "minimatch",
+      "installed_version": "10.2.6",
+      "dependency_type": "transitive",
+      "dependency_chain": "expo@58.1.2 -> @expo/fingerprint@0.22.0 -> minimatch@10.2.6",
+      "severity": "MEDIUM",
+      "npm_severity": "moderate",
+      "cvss_score": 5.4,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N",
+      "cwe_ids": [
+        "CWE-116"
+      ],
+      "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
+      "fixed_version": "11.0.8",
+      "detected_by": [
+        "npm audit (full & prod)",
+        "Trivy 0.77.0"
+      ],
+      "exploitability_assessment": "LOW (Build-time / CLI tooling only). Not executed in browser runtime or backend API.",
+      "recommended_action": "Do NOT run `npm audit fix --force`. Upgrade transitively when upstream Expo / @expo/fingerprint supports minimatch >= 11.0.8.",
+      "references": [
+        "https://github.com/advisories/GHSA-c859-jr93-m5j4",
+        "https://avd.aquasec.com/nvd/cve-2026-140006"
+      ]
+    }
+  ],
+  "secret_findings_redacted": [
+    {
+      "finding_id": "SEC-001",
+      "scope": "Main Repository (Tracked Test File)",
+      "file": "expo/validate-batch11-offline.mjs",
+      "line": 225,
+      "commit": "df17f5253f",
+      "scanners": [
+        "Trivy 0.77.0 (jwt-token)",
+        "Gitleaks 8.30.1 (jwt: git history & dir)"
+      ],
+      "rule_ids": [
+        "jwt-token",
+        "jwt"
+      ],
+      "severity": "INFO",
+      "classification": "FALSE_POSITIVE_SYNTHETIC_TEST_FIXTURE",
+      "reason": "Synthetic placeholder JWT (`fakeJwt`) used in unit test BA-7G-B11-003 to verify BioAnalyzerContext.sanitizeContextString() redacts JWT-shaped strings.",
+      "recommended_action": "Retain test coverage; optionally add a scoped .gitleaksignore entry or construct the synthetic test token dynamically in a future cleanup PR to reduce scanner noise."
+    },
+    {
+      "finding_id": "SEC-002",
+      "scope": "Main Repository (Tracked Test File)",
+      "file": "expo/validate-helixbot-context.mjs",
+      "line": 264,
+      "commit": null,
+      "scanners": [
+        "Trivy 0.77.0 (jwt-token)"
+      ],
+      "rule_ids": [
+        "jwt-token"
+      ],
+      "severity": "INFO",
+      "classification": "FALSE_POSITIVE_SYNTHETIC_TEST_FIXTURE",
+      "reason": "Synthetic placeholder JWT string in HelixBot context redaction unit test #10 verifying sanitizeContextString() scrubs Bearer/JWT tokens.",
+      "recommended_action": "Retain test coverage; optionally assemble synthetic fixture dynamically in a future cleanup PR."
+    },
+    {
+      "finding_id": "SEC-003",
+      "scope": "Main Repository (Tracked Test File)",
+      "file": "e2e/tests/test_framework.py",
+      "line": 178,
+      "commit": "406bf1b3a3",
+      "scanners": [
+        "Gitleaks 8.30.1 (jwt: git history & dir)"
+      ],
+      "rule_ids": [
+        "jwt"
+      ],
+      "severity": "INFO",
+      "classification": "FALSE_POSITIVE_SYNTHETIC_TEST_FIXTURE",
+      "reason": "Synthetic `fake_jwt` inside TestCredentialRedaction.test_redact_secrets_scrubs_passwords_tokens_and_keys verifying E2E log redaction.",
+      "recommended_action": "Retain test coverage; no real credential present."
+    },
+    {
+      "finding_id": "SEC-004",
+      "scope": "Main Repository (Tracked Test File)",
+      "file": "e2e/tests/test_framework.py",
+      "line": 181,
+      "commit": "406bf1b3a3",
+      "scanners": [
+        "Gitleaks 8.30.1 (generic-api-key: git history & dir)"
+      ],
+      "rule_ids": [
+        "generic-api-key"
+      ],
+      "severity": "INFO",
+      "classification": "FALSE_POSITIVE_SYNTHETIC_TEST_FIXTURE",
+      "reason": "Synthetic placeholder key inside TestCredentialRedaction verifying redact_secrets() scrubs key-shaped patterns.",
+      "recommended_action": "Retain test coverage; no real credential present."
+    },
+    {
+      "finding_id": "SEC-005",
+      "scope": "Main Repository (Tracked Test File)",
+      "file": "e2e/tests/test_reporting.py",
+      "line": 221,
+      "commit": "406bf1b3a3",
+      "scanners": [
+        "Gitleaks 8.30.1 (jwt: git history & dir)"
+      ],
+      "rule_ids": [
+        "jwt"
+      ],
+      "severity": "INFO",
+      "classification": "FALSE_POSITIVE_SYNTHETIC_TEST_FIXTURE",
+      "reason": "Synthetic `fake_jwt` inside test_05_secret_redaction_html_escaping_and_excel_formula_protection verifying HTML/Excel report redaction.",
+      "recommended_action": "Retain test coverage; no real credential present."
+    },
+    {
+      "finding_id": "SEC-006",
+      "scope": "WSL Backend Local Filesystem (Untracked / Non-Git Directory)",
+      "file": "/home/arshav_/BioAnalyzer-Backend/.env",
+      "line": 2,
+      "commit": null,
+      "scanners": [
+        "Gitleaks 8.30.1 (generic-api-key: dir)"
+      ],
+      "rule_ids": [
+        "generic-api-key"
+      ],
+      "severity": "LOW",
+      "classification": "REAL_LOCAL_RUNTIME_SECRET_UNTRACKED",
+      "reason": "Local runtime environment variable `SUPABASE_KEY` in `/home/arshav_/BioAnalyzer-Backend/.env` (value redacted and never logged). Directory `/home/arshav_/BioAnalyzer-Backend` is not a Git repository, so this secret is NOT committed to version control. However, file mode is currently `0644` (`-rw-r--r--`).",
+      "recommended_action": "Restrict filesystem permissions to owner-only (`chmod 600 /home/arshav_/BioAnalyzer-Backend/.env`). If `/home/arshav_/BioAnalyzer-Backend` is ever initialized as a Git repo, add `.env` to `.gitignore` before any `git add`."
+    }
+  ],
+  "remediation_priorities": [
+    {
+      "priority": "P1 (Quick Local Hardening)",
+      "item": "Restrict permissions on `/home/arshav_/BioAnalyzer-Backend/.env`",
+      "action": "Run `chmod 600 /home/arshav_/BioAnalyzer-Backend/.env` in WSL so local runtime credentials are owner-readable only. Ensure `.env` is gitignored if the backend directory is ever placed under Git."
+    },
+    {
+      "priority": "P2 (Tracked Upstream Upgrade)",
+      "item": "Resolve `minimatch@10.2.6` (CVE-2026-118764, CVE-2026-140006)",
+      "action": "Do NOT run `npm audit fix --force` (would downgrade Expo SDK 58 to SDK 52). Upgrade when `@expo/fingerprint` supports `minimatch >= 11.0.8`, or evaluate an npm `overrides` pin in a dedicated PR with full Expo web build + E2E regression validation."
+    },
+    {
+      "priority": "P2 (Backend Dependency Hygiene)",
+      "item": "Export a pinned `requirements.txt` / lockfile for `/home/arshav_/BioAnalyzer-Backend`",
+      "action": "Currently the WSL backend has no manifest file in its directory, requiring live `pip list --format=freeze` extraction for SCA scanning. Committing a pinned lockfile enables reproducible CI dependency scanning."
+    },
+    {
+      "priority": "P3 (Scanner Noise Reduction & CI Coverage)",
+      "item": "Configure `NVD_API_KEY` for OWASP Dependency-Check & add `.gitleaksignore` for synthetic redaction tests",
+      "action": "Supply an NVD API key when running OWASP Dependency-Check v13.0.0 in CI, enable GitHub Dependency Review on PRs in a later CI hardening phase, and optionally allowlist the 5 synthetic redaction test fixtures."
+    }
+  ],
+  "coverage_and_limitations": [
+    "All temporary scanner outputs were written outside the repository (`/tmp/phase93-scans/` in WSL and scratch directory on Windows). No application dependencies, lockfiles, or Conda environments were modified.",
+    "Zero raw secret values, tokens, or credentials were printed or written to any report.",
+    "WSL Backend `pip-audit`: Initial pip-resolving mode failed on native `pycairo` wheel metadata generation; re-running with `--no-deps --disable-pip` audited all 87 exact pinned packages directly against PyPI/OSV with 0 skipped packages.",
+    "Trivy & Gitleaks on main repo: Executed against a clean local ext4 clone of exact HEAD (`b1c5ee6dc446e6a9aa22572c9aeb3568c6d512a9`) to avoid WSL 9P `/mnt/c` NTFS traversal overhead while preserving 100% of tracked files and full Git history.",
+    "OWASP Dependency-Check CLI 13.0.0 was installed in `~/.local/opt/dependency-check`, but full NVD CVE database hydration requires `NVD_API_KEY` (unconfigured in this session); `--noupdate` exited with code 13. No OWASP DC findings were fabricated.",
+    "GitHub Dependency Review is a PR-scoped GitHub Actions check and was not executed locally or added to workflows in Phase 9.3.",
+    "Conda-native C/C++ shared libraries inside `bioanalyzer-rosetta` (e.g., OpenSSL/libcurl shipped by conda-forge outside Python wheel metadata) are not audited by `pip-audit` or `trivy fs` on `requirements.txt`; container/OS-level Trivy scanning would be needed if packaged into Docker."
+  ]
+}

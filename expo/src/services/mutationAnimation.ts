@@ -140,7 +140,7 @@ export function buildMultiFrameMutantHTML(
   <div id="hud-frame" class="pill">Loading…</div>
 </div>
 <div id="viewer"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.1.0/3Dmol-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.1.0/3Dmol-min.js" integrity="sha384-TxfnTy2TY3ms7kc3hVNjePx2ekn5oouyllBzqjsaZMmtran9oNs+yTKd0TY+x0eY" crossorigin="anonymous"></script>
 <script>
 var FRAMES = ${payloadJson};
 var TARGET_CHAIN = ${safeChain};
@@ -193,7 +193,8 @@ function showFrame(idx) {
 window.showFrame = showFrame;
 
 window.addEventListener("message", function(ev) {
-  if (ev && ev.data && ev.data.type === "SET_FRAME") {
+  if (!ev || ev.source !== window.parent || ev.origin !== window.location.origin) return;
+  if (ev.data && typeof ev.data === "object" && ev.data.type === "SET_FRAME") {
     showFrame(ev.data.index);
   }
 });

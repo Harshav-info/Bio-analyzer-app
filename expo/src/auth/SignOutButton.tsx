@@ -48,8 +48,8 @@ export function SignOutButton() {
 
 const styles = StyleSheet.create({
   btn: {
-    width: 32, height: 32, borderRadius: 8, borderWidth: 1, borderColor: C.border,
+    width: 32, height: 32, borderRadius: 6, borderWidth: 1, borderColor: C.border,
     backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center',
   },
-  icon: { fontSize: 15, color: C.warn, fontWeight: '700' },
+  icon: { fontSize: 14, color: C.muted, fontWeight: '700' },
 });

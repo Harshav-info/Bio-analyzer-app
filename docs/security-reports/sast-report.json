@@ -1,0 +1,247 @@
+{
+  "schema_version": "1.0.0",
+  "phase": "Phase 9.4 \u2014 SAST Security Assessment",
+  "generated_at_utc": "2026-12-13T16:52:30Z",
+  "verdict": "PASS_WITH_LOW_FINDINGS",
+  "repository": {
+    "name": "Harshav-info/Bio-analyzer-app",
+    "branch": "feat/selenium-e2e-framework",
+    "head_commit": "b1c5ee6dc446e6a9aa22572c9aeb3568c6d512a9",
+    "frontend_dir": "C:\\Users\\Harshav A\\.gemini\\antigravity\\brain\\7440893f-4396-40ea-bf92-7ff231f7a09f\\scratch\\BioAnalyzer-Publish-Workspace\\expo",
+    "backend_dir_wsl": "/home/arshav_/BioAnalyzer-Backend"
+  },
+  "scope_inventory": {
+    "frontend_files_scanned": 63,
+    "backend_files_scanned": 49,
+    "excluded_directories": [
+      "node_modules",
+      "dist",
+      ".expo",
+      ".git",
+      "__pycache__"
+    ]
+  },
+  "tools": [
+    {
+      "name": "Semgrep",
+      "version": "1.189.0",
+      "rulesets": [
+        "p/owasp-top-ten",
+        "p/javascript",
+        "p/typescript",
+        "p/react",
+        "p/python",
+        "p/secrets"
+      ],
+      "frontend_raw_findings": 2,
+      "backend_raw_findings": 0,
+      "errors": 0
+    },
+    {
+      "name": "Trivy",
+      "version": "0.77.0",
+      "scanners": [
+        "misconfig",
+        "secret"
+      ],
+      "frontend_raw_secrets": 2,
+      "frontend_raw_misconfig": 0,
+      "backend_raw_secrets": 0,
+      "backend_raw_misconfig": 0
+    },
+    {
+      "name": "Gitleaks",
+      "version": "8.30.1",
+      "mode": "dir --redact",
+      "frontend_raw_alerts": 1,
+      "backend_raw_alerts": 1
+    }
+  ],
+  "summary_counts": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 4,
+    "informational": 2,
+    "confirmed": {
+      "LOW": 3,
+      "INFO": 1
+    },
+    "suspected": {
+      "LOW": 1
+    },
+    "false_positive": {
+      "INFO": 1
+    }
+  },
+  "verified_controls": [
+    "Asymmetric JWKS JWT verification (`ES256`/`RS256` only; `HS256`/`none` rejected) with `aud`, `iss`, `sub`, `exp`, `iat` checks in `api/auth.py:44-122`.",
+    "Bearer auth (`Depends(require_authenticated_user)`) enforced on all mutation, docking (`/prepare`, `/run`, `/jobs/*`, `/score`, `/optimize`), and HelixBot endpoints.",
+    "Per-user session/job isolation (`user_id` checked in `docking_engine.py`) and Supabase RLS (`auth.uid() = user_id` and `auth.uid()::text` storage folder prefix in `expo/supabase/*.sql`).",
+    "Subprocess invocations in `api/docking_engine.py` use argument lists (`shell=False`), `tempfile.TemporaryDirectory`, and explicit timeouts (`120s`/`300s`).",
+    "Payload size caps (`MAX_PROTEIN_BYTES`, `MAX_LIGAND_BYTES` -> HTTP 413) and sanitized error responses (no stack traces returned to clients)."
+  ],
+  "findings": [
+    {
+      "id": "SAST-001",
+      "title": "External 3Dmol.js CDN Script Loaded Without Subresource Integrity (SRI)",
+      "severity": "LOW",
+      "status": "CONFIRMED",
+      "cwe": "CWE-345",
+      "owasp_category": "A08:2021 - Software and Data Integrity Failures",
+      "component": "Frontend (Expo Web / React Native WebView)",
+      "locations": [
+        {
+          "file": "expo/App.tsx",
+          "line": 1424
+        },
+        {
+          "file": "expo/App.tsx",
+          "line": 2022
+        },
+        {
+          "file": "expo/src/services/dockingViewer.ts",
+          "line": 90
+        },
+        {
+          "file": "expo/src/services/mutationAnimation.ts",
+          "line": 143
+        }
+      ],
+      "source": "Manual Security Review",
+      "description": "Four 3D molecular viewer HTML templates embed `<script src=\"https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.1.0/3Dmol-min.js\"></script>` without `integrity` or `crossorigin=\"anonymous\"` attributes.",
+      "impact": "On Expo Web, the viewer iframe uses `sandbox=\"allow-scripts allow-same-origin\"`, sharing the parent origin. If the CDN or transit path were compromised, untrusted script execution could occur inside the viewer frame.",
+      "reproduction_evidence": "Inspect `expo/src/services/dockingViewer.ts:90`, `expo/src/services/mutationAnimation.ts:143`, and `expo/App.tsx:1424,2022` for `<script src=\"https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.1.0/3Dmol-min.js\"></script>`.",
+      "remediation": "Add the pinned SHA-384 `integrity` hash and `crossorigin=\"anonymous\"` to all four 3Dmol `<script>` tags, or bundle `3Dmol-min.js` locally as a static asset."
+    },
+    {
+      "id": "SAST-002",
+      "title": "Wildcard targetOrigin ('*') in Web iframe postMessage Calls",
+      "severity": "LOW",
+      "status": "CONFIRMED",
+      "cwe": "CWE-346",
+      "owasp_category": "A01:2021 - Broken Access Control",
+      "component": "Frontend (Expo Web 3D Viewer Bridge)",
+      "locations": [
+        {
+          "file": "expo/App.tsx",
+          "line": 366
+        },
+        {
+          "file": "expo/App.tsx",
+          "line": 379
+        },
+        {
+          "file": "expo/App.tsx",
+          "line": 413
+        },
+        {
+          "file": "expo/src/services/dockingViewer.ts",
+          "line": 109
+        }
+      ],
+      "source": "Semgrep 1.189.0 (`javascript.browser.security.wildcard-postmessage-configuration.wildcard-postmessage-configuration`) + Manual Review",
+      "description": "Parent-to-iframe commands (`SET_FRAME`, `DOCKING_CMD`) and iframe-to-parent telemetry (`postToHost`) pass `'*'` as `targetOrigin`, alongside `sandbox=\"allow-scripts allow-same-origin\"` on `expo/App.tsx:413`.",
+      "impact": "Low in current usage because payloads contain only non-secret 3D frame indices and rigid-body coordinates, and the host listener at `expo/App.tsx:398` verifies `ev.source !== iframeRef.current.contentWindow`. However, wildcard `targetOrigin` weakens defense-in-depth.",
+      "reproduction_evidence": "`semgrep-frontend.json` flags `expo/App.tsx:366` and `expo/App.tsx:379`; `expo/src/services/dockingViewer.ts:109` calls `window.parent.postMessage(obj, '*')`.",
+      "remediation": "Use `window.location.origin` instead of `'*'` when `Platform.OS === 'web'` (for same-origin `srcDoc` iframes), and validate `ev.source === window.parent` inside iframe message listeners."
+    },
+    {
+      "id": "SAST-003",
+      "title": "Permissive Filesystem Mode (0644) on Untracked Backend .env File",
+      "severity": "LOW",
+      "status": "CONFIRMED",
+      "cwe": "CWE-732",
+      "owasp_category": "A05:2021 - Security Misconfiguration",
+      "component": "Backend Host Configuration (/home/arshav_/BioAnalyzer-Backend/.env)",
+      "locations": [
+        {
+          "file": "/home/arshav_/BioAnalyzer-Backend/.env",
+          "line": 2
+        }
+      ],
+      "source": "Gitleaks 8.30.1 (`generic-api-key`, redacted) + File Mode Check",
+      "description": "Local untracked `/home/arshav_/BioAnalyzer-Backend/.env` holds `SUPABASE_KEY` with mode `0644` (`-rw-r--r--`), making it world-readable to other local OS accounts on the WSL host.",
+      "impact": "Not committed to any Git repository (backend directory is not Git-tracked), so there is zero remote/repo exposure; local multi-user exposure only.",
+      "reproduction_evidence": "Gitleaks `dir --redact` flagged line 2 (`SUPABASE_KEY`) in `/home/arshav_/BioAnalyzer-Backend/.env`; `ls -la` showed `-rw-r--r--`.",
+      "remediation": "Run `chmod 600 /home/arshav_/BioAnalyzer-Backend/.env` in WSL and keep `.env` in `.gitignore`."
+    },
+    {
+      "id": "SAST-004",
+      "title": "Predictable Shared-/tmp Cache Filenames for Meeko Residue/Cofactor Templates",
+      "severity": "LOW",
+      "status": "SUSPECTED",
+      "cwe": "CWE-377",
+      "owasp_category": "A04:2021 - Insecure Design",
+      "component": "Backend Docking Engine",
+      "locations": [
+        {
+          "file": "/home/arshav_/BioAnalyzer-Backend/api/docking_engine.py",
+          "line": 75
+        },
+        {
+          "file": "/home/arshav_/BioAnalyzer-Backend/api/docking_engine.py",
+          "line": 724
+        }
+      ],
+      "source": "Manual Security Review",
+      "description": "`MEEKO_TEMPLATE_CACHE_PATH` and cofactor template cache paths are constructed deterministically inside `tempfile.gettempdir()` (`/tmp`).",
+      "impact": "Partial-write corruption is mitigated by atomic `os.replace()` (`docking_engine.py:13`), and single-user WSL risk is minimal, but on shared multi-user Linux hosts predictable `/tmp` filenames can allow pre-creation/tampering.",
+      "reproduction_evidence": "`api/docking_engine.py:75` sets `Path(tempfile.gettempdir()) / \"bioanalyzer_meeko_residue_templates_cache.json\"`.",
+      "remediation": "Store persistent Meeko caches in an owner-only (`0700`) application cache directory under `$XDG_CACHE_HOME` or `Path.home() / '.cache' / 'bioanalyzer'` rather than world-writable `/tmp`."
+    },
+    {
+      "id": "SAST-005",
+      "title": "Local Development Origins Configured in Backend BIOANALYZER_CORS_ORIGINS",
+      "severity": "INFO",
+      "status": "CONFIRMED",
+      "cwe": "CWE-942",
+      "owasp_category": "A05:2021 - Security Misconfiguration",
+      "component": "Backend CORS Configuration",
+      "locations": [
+        {
+          "file": "/home/arshav_/BioAnalyzer-Backend/api/fastapi_app.py",
+          "line": 26
+        },
+        {
+          "file": "/home/arshav_/BioAnalyzer-Backend/.env",
+          "line": 3
+        }
+      ],
+      "source": "Manual Security Review",
+      "description": "`BIOANALYZER_CORS_ORIGINS` currently permits local Expo dev origins (`localhost:8081`, `127.0.0.1:8081`, `localhost:8082`, `127.0.0.1:8082`, `172.20.10.5:8082`) with `allow_credentials=False` and no wildcards.",
+      "impact": "Appropriate for local development; `resolve_cors_origins()` fails closed in `production` if empty or wildcarded.",
+      "reproduction_evidence": "`api/fastapi_app.py:41-88` and `/home/arshav_/BioAnalyzer-Backend/.env`.",
+      "remediation": "Keep local dev origins out of production `.env`; configure only exact HTTPS production origin(s) when deploying."
+    },
+    {
+      "id": "SAST-006",
+      "title": "Synthetic JWT/Key Test Fixtures Flagged by Secret Scanners (False Positives)",
+      "severity": "INFO",
+      "status": "FALSE_POSITIVE",
+      "cwe": "N/A",
+      "owasp_category": "N/A",
+      "component": "Frontend Offline Validation Tests",
+      "locations": [
+        {
+          "file": "expo/validate-batch11-offline.mjs",
+          "line": 225
+        },
+        {
+          "file": "expo/validate-helixbot-context.mjs",
+          "line": 264
+        }
+      ],
+      "source": "Trivy 0.77.0 (`jwt-token`) + Gitleaks 8.30.1 (`jwt`)",
+      "description": "Synthetic placeholder JWT strings used in unit tests verifying that `BioAnalyzerContext.sanitizeContextString()` redacts JWT-shaped strings.",
+      "impact": "None \u2014 intentionally fake test strings; zero real credentials exist in frontend or backend source.",
+      "reproduction_evidence": "Lines 221-227 of `expo/validate-batch11-offline.mjs` and lines 263-268 of `expo/validate-helixbot-context.mjs`.",
+      "remediation": "Retain test coverage; optionally construct synthetic tokens dynamically or add a scoped `.gitleaksignore` entry to suppress scanner noise."
+    }
+  ],
+  "limitations": [
+    "SAST was strictly read-only; runtime behavior and live HTTP/DAST controls are deferred to Phase 9.5 (DAST).",
+    "Third-party `node_modules` and Conda environment internals were excluded from SAST (covered in Phase 9.3 SCA).",
+    "Zero raw secret values, JWTs, or `.env` credentials were printed or included in reports."
+  ]
+}

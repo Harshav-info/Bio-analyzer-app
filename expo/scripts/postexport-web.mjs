@@ -27,16 +27,34 @@ function normalizeBaseUrl(raw) {
 
 function injectFaviconLink(html, faviconHref) {
   const linkTag = `<link rel="icon" type="image/svg+xml" href="${faviconHref}" />`;
-  // Remove any pre-existing icon link tags so repeated runs stay strictly idempotent
-  const cleaned = html.replace(
+  const cspContent = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:8000 http://localhost:8000",
+    "frame-src 'self' blob: data:",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+  ].join('; ');
+  const securityMeta =
+    `<meta name="referrer" content="no-referrer" />\n` +
+    `    <meta http-equiv="Content-Security-Policy" content="${cspContent}" />`;
+  // Remove any pre-existing icon link tags or security meta tags so repeated runs stay strictly idempotent
+  let cleaned = html.replace(
     /[ \t]*<link\b[^>]*\brel=(["'])(?:shortcut\s+)?icon\1[^>]*\/?>[ \t]*\r?\n?/gi,
+    ''
+  );
+  cleaned = cleaned.replace(
+    /[ \t]*<meta\b[^>]*(?:name=(["'])referrer\1|http-equiv=(["'])Content-Security-Policy\2)[^>]*\/?>[ \t]*\r?\n?/gi,
     ''
   );
   if (!/<\/head>/i.test(cleaned)) {
     console.error('[FAIL] dist/index.html is missing a closing </head> tag.');
     process.exit(1);
   }
-  return cleaned.replace(/<\/head>/i, `    ${linkTag}\n  </head>`);
+  return cleaned.replace(/<\/head>/i, `    ${linkTag}\n    ${securityMeta}\n  </head>`);
 }
 
 function validateFaviconInHtml(filePath, label, expectedHref) {

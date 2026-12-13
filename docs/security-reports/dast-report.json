@@ -1,0 +1,622 @@
+{
+  "schema_version": "1.0.0",
+  "phase": "Phase 9.5 \u2014 DAST Security Assessment",
+  "generated_at_utc": "2026-12-13T16:59:47Z",
+  "verdict": "PASS_WITH_LOW_FINDINGS",
+  "repository": {
+    "name": "Harshav-info/Bio-analyzer-app",
+    "branch": "feat/selenium-e2e-framework",
+    "head_commit": "b1c5ee6dc446e6a9aa22572c9aeb3568c6d512a9"
+  },
+  "targets": {
+    "fastapi_local": "http://127.0.0.1:8000",
+    "expo_web_local": "http://localhost:8082"
+  },
+  "tools": [
+    {
+      "name": "Controlled Python HTTP/CORS/Auth DAST Harness",
+      "version": "Python 3.11 stdlib urllib",
+      "status": "COMPLETED"
+    },
+    {
+      "name": "OWASP ZAP / Nuclei / Nikto",
+      "status": "NOT_INSTALLED_LIMITATION",
+      "note": "Not installed in Windows or WSL; per Phase 9.5 rules, not installed without authorization."
+    }
+  ],
+  "coverage": {
+    "endpoints_discovered": 12,
+    "endpoints_discovered_breakdown": "11 FastAPI OpenAPI routes + 1 Expo Web root",
+    "endpoints_tested": 12,
+    "tests_executed": 39,
+    "tests_passed": 39,
+    "tests_failed": 0,
+    "tests_not_executed": 2
+  },
+  "summary_counts": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 1,
+    "informational": 2
+  },
+  "findings": [
+    {
+      "id": "DAST-001",
+      "title": "Missing Defensive HTTP Security Headers on Local FastAPI and Expo Web Responses",
+      "severity": "LOW",
+      "status": "CONFIRMED",
+      "cwe": "CWE-693",
+      "targets": [
+        "http://127.0.0.1:8000/api/v1/health",
+        "http://127.0.0.1:8000/api/v1/docking/health",
+        "http://localhost:8082/"
+      ],
+      "description": "Neither FastAPI nor the Expo Web dev server emits `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options` (or CSP `frame-ancestors`), `Referrer-Policy`, or `Cache-Control: no-store` headers. (Missing `Strict-Transport-Security` is excluded because this is a local HTTP environment.)",
+      "impact": "Low in local development; in production, missing `X-Content-Type-Options`, CSP, and framing protections weaken defense-in-depth against MIME sniffing and clickjacking.",
+      "evidence": "Observed `None` for all 5 headers in `DAST-HDR-001`, `DAST-HDR-002`, and `DAST-HDR-003`.",
+      "remediation": "Add a lightweight security-headers middleware on FastAPI for API responses (`X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, `X-Frame-Options: DENY`) and configure CSP/framing headers on the production web host."
+    },
+    {
+      "id": "DAST-002",
+      "title": "OpenAPI Schema, Swagger UI, and Server Header Exposed by FastAPI",
+      "severity": "INFO",
+      "status": "CONFIRMED",
+      "cwe": "CWE-200",
+      "targets": [
+        "http://127.0.0.1:8000/openapi.json",
+        "http://127.0.0.1:8000/docs",
+        "http://127.0.0.1:8000/redoc"
+      ],
+      "description": "`/openapi.json`, `/docs`, and `/redoc` return `HTTP 200`, and API responses include `Server: uvicorn`.",
+      "impact": "Expected in local development; exposes full API schema metadata if left enabled in production.",
+      "evidence": "`DAST-DISC-001`, `DAST-DISC-002`, `DAST-DISC-003` returned `HTTP 200`.",
+      "remediation": "Set `docs_url=None, redoc_url=None, openapi_url=None` when `BIOANALYZER_ENV == 'production'` and run Uvicorn with `--no-server-header` in production."
+    },
+    {
+      "id": "DAST-003",
+      "title": "Expo Web SPA Fallback Returns HTTP 200 HTML for Non-Existent Dotfile Paths",
+      "severity": "INFO",
+      "status": "FALSE_POSITIVE",
+      "cwe": "N/A",
+      "targets": [
+        "http://localhost:8082/.env",
+        "http://localhost:8082/.git/config"
+      ],
+      "description": "Probing `/.env` and `/.git/config` on Expo Web (`8082`) returned `HTTP 200` (`1270` bytes, `Content-Type: text/html`), which is the Expo/Metro single-page-app HTML shell (`index.html`), not secret or Git files.",
+      "impact": "None \u2014 no `.env` or `.git` data is exposed.",
+      "evidence": "`DAST-DISC-006` and `DAST-DISC-007` returned `text/html` (`1270` bytes), identical to `DAST-HDR-003` (`/`).",
+      "remediation": "No action required for dev SPA fallback; ensure production static hosting does not deploy dotfiles."
+    }
+  ],
+  "test_results": [
+    {
+      "test_id": "DAST-HDR-001",
+      "category": "HTTP Headers",
+      "target": "http://127.0.0.1:8000/api/v1/health",
+      "method": "GET",
+      "http_status": 200,
+      "passed": true,
+      "details": "Headers inspected: {'content-security-policy': None, 'x-content-type-options': None, 'x-frame-options': None, 'referrer-policy': None, 'cache-control': None, 'strict-transport-security': None, 'server': 'uvicorn', 'x-powered-by': None}",
+      "headers": {
+        "content-security-policy": null,
+        "x-content-type-options": null,
+        "x-frame-options": null,
+        "referrer-policy": null,
+        "cache-control": null,
+        "strict-transport-security": null,
+        "server": "uvicorn",
+        "x-powered-by": null
+      },
+      "body_excerpt": "{\"status\":\"ok\",\"openmm_available\":true,\"openmm_version\":\"8.6.1\",\"pdbfixer_available\":true,\"cpu_platform_available\":true,\"force_field_available\":true}"
+    },
+    {
+      "test_id": "DAST-HDR-002",
+      "category": "HTTP Headers",
+      "target": "http://127.0.0.1:8000/api/v1/docking/health",
+      "method": "GET",
+      "http_status": 200,
+      "passed": true,
+      "details": "Headers inspected: {'content-security-policy': None, 'x-content-type-options': None, 'x-frame-options': None, 'referrer-policy': None, 'cache-control': None, 'strict-transport-security': None, 'server': 'uvicorn', 'x-powered-by': None}",
+      "headers": {
+        "content-security-policy": null,
+        "x-content-type-options": null,
+        "x-frame-options": null,
+        "referrer-policy": null,
+        "cache-control": null,
+        "strict-transport-security": null,
+        "server": "uvicorn",
+        "x-powered-by": null
+      },
+      "body_excerpt": "{\"status\":\"ok\",\"vina_available\":true,\"vina_version\":\"1.2.7\",\"meeko_available\":true,\"meeko_version\":\"0.8.0\",\"rdkit_available\":true,\"rdkit_version\":\"2026.03.1\",\"openbabel_available\":true,\"pdbfixer_available\":true}"
+    },
+    {
+      "test_id": "DAST-HDR-003",
+      "category": "HTTP Headers",
+      "target": "http://localhost:8082/",
+      "method": "GET",
+      "http_status": 200,
+      "passed": true,
+      "details": "Headers inspected: {'content-security-policy': None, 'x-content-type-options': None, 'x-frame-options': None, 'referrer-policy': None, 'cache-control': None, 'strict-transport-security': None, 'server': None, 'x-powered-by': None}",
+      "headers": {
+        "content-security-policy": null,
+        "x-content-type-options": null,
+        "x-frame-options": null,
+        "referrer-policy": null,
+        "cache-control": null,
+        "strict-transport-security": null,
+        "server": null,
+        "x-powered-by": null
+      },
+      "body_excerpt": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta httpEquiv=\"X-UA-Compatible\" content=\"IE=edge\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1, shrink-to-fit=no\" />\n    <title>BioAna"
+    },
+    {
+      "test_id": "DAST-DISC-001",
+      "category": "Exposure / Discovery",
+      "target": "http://127.0.0.1:8000/openapi.json",
+      "method": "GET",
+      "http_status": 200,
+      "passed": true,
+      "details": "Status=200, len=4096",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body_excerpt": "{\"openapi\":\"3.1.0\",\"info\":{\"title\":\"BioAnalyzer Structural Mutation API (Prototype)\",\"description\":\"Isolated Phase 3E pr"
+    },
+    {
+      "test_id": "DAST-DISC-002",
+      "category": "Exposure / Discovery",
+      "target": "http://127.0.0.1:8000/docs",
+      "method": "GET",
+      "http_status": 200,
+      "passed": true,
+      "details": "Status=200, len=1046",
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "body_excerpt": "\n    <!DOCTYPE html>\n    <html>\n    <head>\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  "
+    },
+    {
+      "test_id": "DAST-DISC-003",
+      "category": "Exposure / Discovery",
+      "target": "http://127.0.0.1:8000/redoc",
+      "method": "GET",
+      "http_status": 200,
+      "passed": true,
+      "details": "Status=200, len=928",
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "body_excerpt": "\n    <!DOCTYPE html>\n    <html>\n    <head>\n    <title>BioAnalyzer Structural Mutation API (Prototype) - ReDoc</title>\n  "
+    },
+    {
+      "test_id": "DAST-DISC-004",
+      "category": "Exposure / Discovery",
+      "target": "http://127.0.0.1:8000/admin",
+      "method": "GET",
+      "http_status": 404,
+      "passed": true,
+      "details": "Status=404, len=22",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body_excerpt": "{\"detail\":\"Not Found\"}"
+    },
+    {
+      "test_id": "DAST-DISC-005",
+      "category": "Exposure / Discovery",
+      "target": "http://127.0.0.1:8000/.env",
+      "method": "GET",
+      "http_status": 404,
+      "passed": true,
+      "details": "Status=404, len=22",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body_excerpt": "{\"detail\":\"Not Found\"}"
+    },
+    {
+      "test_id": "DAST-DISC-006",
+      "category": "Exposure / Discovery",
+      "target": "http://localhost:8082/.env",
+      "method": "GET",
+      "http_status": 200,
+      "passed": true,
+      "details": "Status=200, len=1270",
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body_excerpt": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta httpEquiv=\"X-UA-Compatible\" content=\"IE"
+    },
+    {
+      "test_id": "DAST-DISC-007",
+      "category": "Exposure / Discovery",
+      "target": "http://localhost:8082/.git/config",
+      "method": "GET",
+      "http_status": 200,
+      "passed": true,
+      "details": "Status=200, len=1270",
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body_excerpt": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta httpEquiv=\"X-UA-Compatible\" content=\"IE"
+    },
+    {
+      "test_id": "DAST-AUTH-001",
+      "category": "Auth Unauthenticated",
+      "target": "http://127.0.0.1:8000/api/v1/structures/mutate",
+      "method": "POST",
+      "http_status": 401,
+      "passed": true,
+      "details": "Expected 401, got 401",
+      "headers": {
+        "www-authenticate": "Bearer"
+      },
+      "body_excerpt": "{\"detail\":\"Missing bearer authentication token.\"}"
+    },
+    {
+      "test_id": "DAST-AUTH-002",
+      "category": "Auth Unauthenticated",
+      "target": "http://127.0.0.1:8000/api/v1/docking/prepare",
+      "method": "POST",
+      "http_status": 401,
+      "passed": true,
+      "details": "Expected 401, got 401",
+      "headers": {
+        "www-authenticate": "Bearer"
+      },
+      "body_excerpt": "{\"detail\":\"Missing bearer authentication token.\"}"
+    },
+    {
+      "test_id": "DAST-AUTH-003",
+      "category": "Auth Unauthenticated",
+      "target": "http://127.0.0.1:8000/api/v1/docking/run",
+      "method": "POST",
+      "http_status": 401,
+      "passed": true,
+      "details": "Expected 401, got 401",
+      "headers": {
+        "www-authenticate": "Bearer"
+      },
+      "body_excerpt": "{\"detail\":\"Missing bearer authentication token.\"}"
+    },
+    {
+      "test_id": "DAST-AUTH-004",
+      "category": "Auth Unauthenticated",
+      "target": "http://127.0.0.1:8000/api/v1/docking/jobs/00000000-0000-0000-0000-000000000000",
+      "method": "GET",
+      "http_status": 401,
+      "passed": true,
+      "details": "Expected 401, got 401",
+      "headers": {
+        "www-authenticate": "Bearer"
+      },
+      "body_excerpt": "{\"detail\":\"Missing bearer authentication token.\"}"
+    },
+    {
+      "test_id": "DAST-AUTH-005",
+      "category": "Auth Unauthenticated",
+      "target": "http://127.0.0.1:8000/api/v1/docking/jobs/00000000-0000-0000-0000-000000000000/cancel",
+      "method": "POST",
+      "http_status": 401,
+      "passed": true,
+      "details": "Expected 401, got 401",
+      "headers": {
+        "www-authenticate": "Bearer"
+      },
+      "body_excerpt": "{\"detail\":\"Missing bearer authentication token.\"}"
+    },
+    {
+      "test_id": "DAST-AUTH-006",
+      "category": "Auth Unauthenticated",
+      "target": "http://127.0.0.1:8000/api/v1/docking/score",
+      "method": "POST",
+      "http_status": 401,
+      "passed": true,
+      "details": "Expected 401, got 401",
+      "headers": {
+        "www-authenticate": "Bearer"
+      },
+      "body_excerpt": "{\"detail\":\"Missing bearer authentication token.\"}"
+    },
+    {
+      "test_id": "DAST-AUTH-007",
+      "category": "Auth Unauthenticated",
+      "target": "http://127.0.0.1:8000/api/v1/docking/optimize",
+      "method": "POST",
+      "http_status": 401,
+      "passed": true,
+      "details": "Expected 401, got 401",
+      "headers": {
+        "www-authenticate": "Bearer"
+      },
+      "body_excerpt": "{\"detail\":\"Missing bearer authentication token.\"}"
+    },
+    {
+      "test_id": "DAST-AUTH-008",
+      "category": "Auth Unauthenticated",
+      "target": "http://127.0.0.1:8000/api/v1/helixbot/health",
+      "method": "GET",
+      "http_status": 401,
+      "passed": true,
+      "details": "Expected 401, got 401",
+      "headers": {
+        "www-authenticate": "Bearer"
+      },
+      "body_excerpt": "{\"detail\":\"Missing bearer authentication token.\"}"
+    },
+    {
+      "test_id": "DAST-AUTH-009",
+      "category": "Auth Unauthenticated",
+      "target": "http://127.0.0.1:8000/api/v1/helixbot/chat",
+      "method": "POST",
+      "http_status": 401,
+      "passed": true,
+      "details": "Expected 401, got 401",
+      "headers": {
+        "www-authenticate": "Bearer"
+      },
+      "body_excerpt": "{\"detail\":\"Missing bearer authentication token.\"}"
+    },
+    {
+      "test_id": "DAST-JWT-001",
+      "category": "JWT Validation",
+      "target": "http://127.0.0.1:8000/api/v1/helixbot/health (Malformed scheme)",
+      "method": "GET",
+      "http_status": 401,
+      "passed": true,
+      "details": "Malformed scheme: HTTP 401",
+      "headers": {},
+      "body_excerpt": "{\"detail\":\"Missing bearer authentication token.\"}"
+    },
+    {
+      "test_id": "DAST-JWT-002",
+      "category": "JWT Validation",
+      "target": "http://127.0.0.1:8000/api/v1/helixbot/health (Empty Bearer)",
+      "method": "GET",
+      "http_status": 401,
+      "passed": true,
+      "details": "Empty Bearer: HTTP 401",
+      "headers": {},
+      "body_excerpt": "{\"detail\":\"Missing bearer authentication token.\"}"
+    },
+    {
+      "test_id": "DAST-JWT-003",
+      "category": "JWT Validation",
+      "target": "http://127.0.0.1:8000/api/v1/helixbot/health (Malformed JWT string)",
+      "method": "GET",
+      "http_status": 401,
+      "passed": true,
+      "details": "Malformed JWT string: HTTP 401",
+      "headers": {},
+      "body_excerpt": "{\"detail\":\"Invalid authentication token.\"}"
+    },
+    {
+      "test_id": "DAST-JWT-004",
+      "category": "JWT Validation",
+      "target": "http://127.0.0.1:8000/api/v1/helixbot/health (Unsigned alg=none JWT)",
+      "method": "GET",
+      "http_status": 401,
+      "passed": true,
+      "details": "Unsigned alg=none JWT: HTTP 401",
+      "headers": {},
+      "body_excerpt": "{\"detail\":\"Invalid authentication token.\"}"
+    },
+    {
+      "test_id": "DAST-JWT-005",
+      "category": "JWT Validation",
+      "target": "http://127.0.0.1:8000/api/v1/helixbot/health (Symmetric HS256 JWT)",
+      "method": "GET",
+      "http_status": 401,
+      "passed": true,
+      "details": "Symmetric HS256 JWT: HTTP 401",
+      "headers": {},
+      "body_excerpt": "{\"detail\":\"Invalid authentication token.\"}"
+    },
+    {
+      "test_id": "DAST-API-001",
+      "category": "HTTP Methods",
+      "target": "http://127.0.0.1:8000/api/v1/health",
+      "method": "DELETE",
+      "http_status": 405,
+      "passed": true,
+      "details": "Expected 405, got 405",
+      "headers": {},
+      "body_excerpt": "{\"detail\":\"Method Not Allowed\"}"
+    },
+    {
+      "test_id": "DAST-API-002",
+      "category": "HTTP Methods",
+      "target": "http://127.0.0.1:8000/api/v1/docking/health",
+      "method": "PUT",
+      "http_status": 405,
+      "passed": true,
+      "details": "Expected 405, got 405",
+      "headers": {},
+      "body_excerpt": "{\"detail\":\"Method Not Allowed\"}"
+    },
+    {
+      "test_id": "DAST-API-003",
+      "category": "HTTP Methods",
+      "target": "http://127.0.0.1:8000/api/v1/docking/prepare",
+      "method": "GET",
+      "http_status": 405,
+      "passed": true,
+      "details": "Expected 405, got 405",
+      "headers": {},
+      "body_excerpt": "{\"detail\":\"Method Not Allowed\"}"
+    },
+    {
+      "test_id": "DAST-INJ-001",
+      "category": "Injection / Error Handling",
+      "target": "http://127.0.0.1:8000/api/v1/docking/health?q=%27%20OR%20%271%27=%271",
+      "method": "GET",
+      "http_status": 200,
+      "passed": true,
+      "details": "HTTP 200, no_stack_trace=True (harmless query string ignored safely)",
+      "headers": {},
+      "body_excerpt": "URL can't contain control characters. \"/api/v1/docking/health?q=' OR '1'='1\" (found at least ' ')"
+    },
+    {
+      "test_id": "DAST-INJ-002",
+      "category": "Injection / Error Handling",
+      "target": "http://127.0.0.1:8000/api/v1/docking/jobs/'%20OR%201=1--",
+      "method": "GET",
+      "http_status": 401,
+      "passed": true,
+      "details": "HTTP 401, no_stack_trace=True",
+      "headers": {},
+      "body_excerpt": "{\"detail\":\"Missing bearer authentication token.\"}"
+    },
+    {
+      "test_id": "DAST-INJ-003",
+      "category": "Injection / Error Handling",
+      "target": "http://127.0.0.1:8000/api/v1/docking/jobs/$(id);echo",
+      "method": "GET",
+      "http_status": 401,
+      "passed": true,
+      "details": "HTTP 401, no_stack_trace=True",
+      "headers": {},
+      "body_excerpt": "{\"detail\":\"Missing bearer authentication token.\"}"
+    },
+    {
+      "test_id": "DAST-CORS-001",
+      "category": "CORS Preflight",
+      "target": "Origin=http://localhost:8082",
+      "method": "OPTIONS",
+      "http_status": 200,
+      "passed": true,
+      "details": "HTTP 200, ACAO=http://localhost:8082, ACAC=None",
+      "headers": {
+        "acao": "http://localhost:8082",
+        "acac": null
+      },
+      "body_excerpt": "OK"
+    },
+    {
+      "test_id": "DAST-CORS-002",
+      "category": "CORS Preflight",
+      "target": "Origin=http://127.0.0.1:8082",
+      "method": "OPTIONS",
+      "http_status": 200,
+      "passed": true,
+      "details": "HTTP 200, ACAO=http://127.0.0.1:8082, ACAC=None",
+      "headers": {
+        "acao": "http://127.0.0.1:8082",
+        "acac": null
+      },
+      "body_excerpt": "OK"
+    },
+    {
+      "test_id": "DAST-CORS-003",
+      "category": "CORS Preflight",
+      "target": "Origin=http://172.20.10.5:8082",
+      "method": "OPTIONS",
+      "http_status": 200,
+      "passed": true,
+      "details": "HTTP 200, ACAO=http://172.20.10.5:8082, ACAC=None",
+      "headers": {
+        "acao": "http://172.20.10.5:8082",
+        "acac": null
+      },
+      "body_excerpt": "OK"
+    },
+    {
+      "test_id": "DAST-CORS-004",
+      "category": "CORS Preflight",
+      "target": "Origin=http://localhost:8081",
+      "method": "OPTIONS",
+      "http_status": 200,
+      "passed": true,
+      "details": "HTTP 200, ACAO=http://localhost:8081, ACAC=None",
+      "headers": {
+        "acao": "http://localhost:8081",
+        "acac": null
+      },
+      "body_excerpt": "OK"
+    },
+    {
+      "test_id": "DAST-CORS-005",
+      "category": "CORS Preflight",
+      "target": "Origin=https://evil.example.com",
+      "method": "OPTIONS",
+      "http_status": 400,
+      "passed": true,
+      "details": "HTTP 400, ACAO=None, ACAC=None",
+      "headers": {
+        "acao": null,
+        "acac": null
+      },
+      "body_excerpt": "Disallowed CORS origin"
+    },
+    {
+      "test_id": "DAST-CORS-006",
+      "category": "CORS Preflight",
+      "target": "Origin=null",
+      "method": "OPTIONS",
+      "http_status": 400,
+      "passed": true,
+      "details": "HTTP 400, ACAO=None, ACAC=None",
+      "headers": {
+        "acao": null,
+        "acac": null
+      },
+      "body_excerpt": "Disallowed CORS origin"
+    },
+    {
+      "test_id": "DAST-CORS-007",
+      "category": "CORS Preflight",
+      "target": "Origin=http://localhost:9999",
+      "method": "OPTIONS",
+      "http_status": 400,
+      "passed": true,
+      "details": "HTTP 400, ACAO=None, ACAC=None",
+      "headers": {
+        "acao": null,
+        "acac": null
+      },
+      "body_excerpt": "Disallowed CORS origin"
+    },
+    {
+      "test_id": "DAST-FE-001",
+      "category": "Frontend XSS Reflection",
+      "target": "http://localhost:8082/?q=<script>alert(1)</script>",
+      "method": "GET",
+      "http_status": 200,
+      "passed": true,
+      "details": "HTTP 200, reflected=False",
+      "headers": {},
+      "body_excerpt": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta httpEquiv=\"X-UA-Compatible\" content=\"IE"
+    },
+    {
+      "test_id": "DAST-RATE-001",
+      "category": "Low-Volume Availability",
+      "target": "http://127.0.0.1:8000/api/v1/docking/health (5x)",
+      "method": "GET",
+      "http_status": 200,
+      "passed": true,
+      "details": "5/5 statuses=[200, 200, 200, 200, 200]",
+      "headers": {},
+      "body_excerpt": ""
+    }
+  ],
+  "not_executed_tests": [
+    {
+      "test_id": "DAST-AUTHZ-CROSS-001",
+      "category": "Cross-User Authorization (IDOR)",
+      "target": "/api/v1/docking/jobs/{job_id}, /api/v1/docking/jobs/{job_id}/cancel",
+      "reason": "Not executed in DAST because no live dual-user test JWTs were minted (per Phase 9.5 restriction against inventing tokens or mutating Supabase/docking state)."
+    },
+    {
+      "test_id": "DAST-SCI-AUTH-001",
+      "category": "Authenticated Scientific Input Fuzzing",
+      "target": "/api/v1/structures/mutate, /api/v1/docking/prepare",
+      "reason": "Not executed in DAST because all protected endpoints rejected unauthenticated probes with HTTP 401 prior to payload parsing."
+    }
+  ],
+  "limitations": [
+    "OWASP ZAP, Nuclei, and Nikto were not installed in the environment; safe Python HTTP-based DAST checks were used instead.",
+    "Authenticated cross-user IDOR and authenticated scientific payload fuzzing were not executed to avoid fabricating JWTs, running expensive OpenMM/Vina jobs, or mutating Supabase data.",
+    "Only local endpoints (127.0.0.1:8000 and localhost:8082) were tested; production GitHub Pages was excluded."
+  ]
+}

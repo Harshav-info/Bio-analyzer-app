@@ -87,7 +87,7 @@ export function buildInteractiveDockingHTML(
 </div>
 <div id="viewer"></div>
 <div id="dragOverlay"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.1.0/3Dmol-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.1.0/3Dmol-min.js" integrity="sha384-TxfnTy2TY3ms7kc3hVNjePx2ekn5oouyllBzqjsaZMmtran9oNs+yTKd0TY+x0eY" crossorigin="anonymous"></script>
 <script>
 var PROT_PDB = ${safeProt};
 var INIT_LIG = ${safeLig};
@@ -106,7 +106,12 @@ function postToHost(obj) {
     if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
       window.ReactNativeWebView.postMessage(JSON.stringify(obj));
     } else if (window.parent && window.parent !== window) {
-      window.parent.postMessage(obj, '*');
+      var targetOrigin = (window.location && window.location.origin && window.location.origin !== 'null')
+        ? window.location.origin
+        : null;
+      if (targetOrigin) {
+        window.parent.postMessage(obj, targetOrigin);
+      }
     }
   } catch (e) {}
 }
@@ -227,7 +232,8 @@ function handleDockingCommand(cmd) {
 
 window.handleDockingCommand = handleDockingCommand;
 window.addEventListener('message', function(ev) {
-  if (ev && ev.data && ev.data.type === 'DOCKING_CMD') {
+  if (!ev || ev.source !== window.parent || ev.origin !== window.location.origin) return;
+  if (ev.data && typeof ev.data === 'object' && ev.data.type === 'DOCKING_CMD') {
     handleDockingCommand(ev.data);
   }
 });
