@@ -95,6 +95,11 @@ class NavigationPage(BasePage):
         else:
             raise ValueError(f"Unknown tool navigation testID: {nav_test_id}")
 
+    def open_and_assert_visible(self, nav_test_id: str, marker_test_id: str) -> None:
+        """Open a primary or advanced tool and wait for its marker control to become visible."""
+        self.open_tool(nav_test_id)
+        self.wait_visible(marker_test_id)
+
 
 class HelixBotDrawer(BasePage):
     """Encapsulates the HelixBot assistant drawer (currently disabled pending backend)."""

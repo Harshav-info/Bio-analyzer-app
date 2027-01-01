@@ -175,6 +175,16 @@ test('6. App.tsx integrates Play/Pause/Reset controls, horizontal slider, WT/Mut
   assert.ok(appSrc.includes('SAVED MUTATION HISTORY'));
 });
 
+test('7. srcDoc iframe origin resolver validates ev.source === window.parent and rejects arbitrary origins', () => {
+  const seq = buildStructuralAnimationSequence(makeResponse(true));
+  const html = buildMultiFrameMutantHTML(seq.frames, 'A', 46, seq.mutationTransitionLabel, 0);
+  assert.ok(html.includes('function getExpectedParentOrigin()'), 'must resolve expected parent origin inside srcDoc');
+  assert.ok(html.includes('window.parent.location.origin'), 'must check window.parent.location.origin when srcDoc origin is null');
+  assert.ok(html.includes('document.referrer'), 'must support document.referrer origin fallback');
+  assert.ok(html.includes('ev.source !== window.parent || !expectedOrigin || ev.origin !== expectedOrigin'), 'must enforce strict source and origin checks');
+  assert.ok(!html.includes("postMessage(obj, '*')"), 'must never use wildcard targetOrigin');
+});
+
 const passed = results.filter(r => r.pass).length;
 console.log(`\nStructural Mutation Animation Validation Summary: ${passed}/${results.length} PASSED`);
 if (passed !== results.length) process.exit(1);

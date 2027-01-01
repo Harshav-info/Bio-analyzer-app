@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0.0",
+  "run_key": "2026-12-11_run-16",
+  "date_utc": "2026-12-11",
+  "generated_at_utc": "2026-12-11T17:56:02Z",
+  "run_number": 16,
+  "run_id": "48840211663",
+  "run_attempt": 1,
+  "run_url": "https://github.com/Harshav-info/Bio-analyzer-app/actions/runs/48840211663",
+  "commit_sha": "216c1ba0b871bf4fc4b2b1951476e9338c306a57",
+  "branch": "feat/selenium-e2e-framework",
+  "deployment_url": "https://harshav-info.github.io/Bio-analyzer-app/",
+  "completeness": "COMPLETE",
+  "suites": {
+    "authenticated": {
+      "present": true,
+      "job_status": "failure",
+      "scheduled": 98,
+      "passed": 97,
+      "passed_full": 94,
+      "passed_partial": 3,
+      "flaky": 0,
+      "failed_app": 1,
+      "failed_infra": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "retries_enabled": true,
+      "flaky_measurement_status": "MEASURED",
+      "flaky_rate_pct": 0.0,
+      "gate_verdict": "APPROVED"
+    },
+    "unauthenticated": {
+      "present": true,
+      "job_status": "success",
+      "scheduled": 11,
+      "passed": 11,
+      "passed_full": 11,
+      "passed_partial": 0,
+      "flaky": 0,
+      "failed_app": 0,
+      "failed_infra": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "retries_enabled": true,
+      "flaky_measurement_status": "MEASURED",
+      "flaky_rate_pct": 0.0,
+      "gate_verdict": "APPROVED"
+    }
+  },
+  "metrics": {
+    "total_live": 109,
+    "executed": 109,
+    "passed": 108,
+    "passed_full": 105,
+    "passed_partial": 3,
+    "flaky": 0,
+    "failed_app": 1,
+    "failed_infra": 0,
+    "skipped": 0,
+    "blocked": 0,
+    "overall_pass_pct": 99.08,
+    "critical_total": 8,
+    "critical_nonpass": 0,
+    "critical_fail_pct": 0.0,
+    "duration_seconds": 333.68,
+    "flaky_measurement_status": "MEASURED",
+    "flaky_rate_pct": 0.0,
+    "gate_verdict": "APPROVED"
+  },
+  "flaky_cases": [],
+  "failed_cases": [
+    {
+      "case_id": "BA-7G-UI-007",
+      "module": "ORF Finder",
+      "severity": "Low",
+      "outcome": "failed_app",
+      "attempts": 2,
+      "failure_reason": "e2e/tests/test_ui_and_file_upload.py:199: in test_ba_7g_ui_007_orf_finder_header_disclosure_and_export_cta\n    assert \"ORF Finder\" in page_text\nE   AssertionError: assert 'ORF Finder' in '⬡\\nBioAnalyzer\\nDNA · FASTA · MOTIF · PHYLO · 3D STR"
+    }
+  ]
+}

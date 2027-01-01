@@ -1,12 +1,17 @@
 """Canonical reporting package for BioAnalyzer Selenium E2E runs (Phase 7B.5)."""
 
+from .ci_summary import build_combined_ci_summary, escape_markdown
 from .generators import (
     generate_all_reports,
     sanitize_excel_cell,
+    write_automation_test_report_xlsx,
     write_excel_report,
+    write_failed_cases_xlsx,
     write_html_report,
     write_json_report,
     write_markdown_summary,
+    write_passed_cases_xlsx,
+    write_summary_report_xlsx,
 )
 from .models import (
     PARTIAL_COVERAGE_REGISTRY,

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { TouchableOpacity, Text, StyleSheet, Alert, Platform, ActivityIndicator } from 'react-native';
+import { TouchableOpacity, StyleSheet, Alert, Platform, ActivityIndicator } from 'react-native';
 import { theme as C } from '../theme';
+import { LucideIcon } from '../components/LucideIcon';
 import { useAuth } from './AuthProvider';
 
 /** Compact header button that signs the user out after confirmation. */
@@ -41,15 +42,14 @@ export function SignOutButton() {
       disabled={busy}
       activeOpacity={0.8}
     >
-      {busy ? <ActivityIndicator size="small" color={C.warn} /> : <Text style={styles.icon}>⏻</Text>}
+      {busy ? <ActivityIndicator size="small" color={C.warn} /> : <LucideIcon name="logOut" size={16} color={C.navyText} />}
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
   btn: {
-    width: 32, height: 32, borderRadius: 8, borderWidth: 1, borderColor: C.border,
-    backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center',
+    width: 32, height: 32, borderRadius: 6, borderWidth: 1, borderColor: C.navyBorder,
+    backgroundColor: C.navySurface, alignItems: 'center', justifyContent: 'center',
   },
-  icon: { fontSize: 15, color: C.warn, fontWeight: '700' },
 });
