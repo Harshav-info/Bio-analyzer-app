@@ -273,13 +273,13 @@ await test('BA-7G-B7-005', 'TOOL_METADATA maps all 15 BioAnalyzer tools with exa
   const keys = Object.keys(TOOL_METADATA);
   assert.equal(keys.length, 15);
   const detailed = keys.filter(k => TOOL_METADATA[k].supportsDetailedContext).sort();
-  assert.deepEqual(detailed, ['dock', 'mutant']);
+  assert.deepEqual(detailed, ['align', 'codon', 'dock', 'fasta', 'gc', 'motif', 'mutant', 'mw', 'orf', 'pdb', 'phylo', 'primer', 'rc', 're', 'trans']);
 });
 
 await test('BA-7G-B7-006', 'Advanced dropdown updates button label, marks active item with checkmark, and closes on select', () => {
-  assert.ok(appSrc.includes("activeAdvanced ? activeAdvanced.icon + ' ' + activeAdvanced.label : '⚗ Advanced'"));
+  assert.ok(appSrc.includes("activeAdvanced ? activeAdvanced.label : 'Advanced'"));
   assert.ok(appSrc.includes('setTab(t.key as ToolKey); setDropdownOpen(false);'));
-  assert.ok(appSrc.includes("tab === t.key && <Text style={{ color: C.accent, fontSize: 12 }}>✓</Text>"));
+  assert.ok(appSrc.includes('tab === t.key && <LucideIcon name="check"'));
 });
 
 await test('BA-7G-B7-007', 'BioAnalyzerContext resolver switches cleanly between active tool and preserved snapshot', () => {
@@ -292,8 +292,8 @@ await test('BA-7G-B7-007', 'BioAnalyzerContext resolver switches cleanly between
     assert.ok(onDock.headerIndicator.includes('Molecular Docking'));
   } else {
     const ctxSrc = fs.readFileSync(path.resolve('src/context/BioAnalyzerContext.tsx'), 'utf8');
-    assert.ok(ctxSrc.includes('Context: ${meta.label} · Waiting for analysis'));
-    assert.ok(ctxSrc.includes('Context: Previous analysis · ${preservedSnapshot.toolLabel}'));
+    assert.ok(ctxSrc.includes('Context: ${meta.label} · Results available'));
+    assert.ok(ctxSrc.includes('Context: Previous analysis (${preservedSnapshot.toolLabel}) · Results available'));
   }
 });
 
@@ -341,8 +341,8 @@ await test('BA-7G-B7-013', 'MutantViewerTab disables mutant-run-button while run
   assert.ok(m[0].includes('disabled='), 'mutant-run-button must be gated by disabled prop');
 });
 
-await test('BA-7G-B7-014', 'AIAssistant enforces maxLength=500, disables send on blank input, and clears on send', () => {
-  assert.ok(appSrc.includes('testID="helixbot-input"') && appSrc.includes('maxLength={500}'));
+await test('BA-7G-B7-014', 'AIAssistant enforces maxLength=1500, disables send on blank input, and clears on send', () => {
+  assert.ok(appSrc.includes('testID="helixbot-input"') && appSrc.includes('maxLength={1500}'));
   assert.ok(appSrc.includes('disabled={!input.trim() || loading}'));
   assert.ok(appSrc.includes("setInput('')"));
 });
@@ -462,12 +462,14 @@ await test('BA-7G-B7-022', 'AuthScreen declares ARIA live region, tab roles/sele
   assert.ok(authScreenSrc.includes("accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}"));
 });
 
-await test('BA-7G-B7-023', 'Secondary/accent palette tokens on dark bg (#020b12) meet WCAG AA contrast >= 4.5:1', () => {
-  const accents = [theme.accent2, theme.warn, '#a78bfa', '#f9a825', '#66bb6a'];
+await test('BA-7G-B7-023', 'Workspace semantic accents on light bg (#f4f7fb) and 3Dmol highlight on #020b12 meet WCAG AA >= 4.5:1', () => {
+  const accents = [theme.accent, theme.accent2, theme.purple, theme.gold, theme.warn, theme.green];
   for (const fg of accents) {
     const ratio = contrastRatio(fg, theme.bg);
     assert.ok(ratio >= 4.5, `Contrast failed for ${fg} on ${theme.bg}: ${ratio.toFixed(2)}:1`);
   }
+  const molRatio = contrastRatio('#a78bfa', '#020b12');
+  assert.ok(molRatio >= 4.5, `Contrast failed for 3Dmol highlight #a78bfa on #020b12: ${molRatio.toFixed(2)}:1`);
 });
 
 // ---------------------------------------------------------------------------

@@ -192,8 +192,26 @@ function showFrame(idx) {
 
 window.showFrame = showFrame;
 
+function getExpectedParentOrigin() {
+  try {
+    if (window.parent && window.parent !== window && window.parent.location && window.parent.location.origin && window.parent.location.origin !== "null") {
+      return window.parent.location.origin;
+    }
+  } catch (e) {}
+  try {
+    if (document.referrer) {
+      return new URL(document.referrer).origin;
+    }
+  } catch (e) {}
+  if (window.location && window.location.origin && window.location.origin !== "null") {
+    return window.location.origin;
+  }
+  return null;
+}
+
 window.addEventListener("message", function(ev) {
-  if (!ev || ev.source !== window.parent || ev.origin !== window.location.origin) return;
+  var expectedOrigin = getExpectedParentOrigin();
+  if (!ev || ev.source !== window.parent || !expectedOrigin || ev.origin !== expectedOrigin) return;
   if (ev.data && typeof ev.data === "object" && ev.data.type === "SET_FRAME") {
     showFrame(ev.data.index);
   }

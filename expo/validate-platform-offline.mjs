@@ -66,9 +66,10 @@ const buildInteractiveDockingHTML = evalTs(
   `${extractFunction(dockingViewerSrc, dvSf, 'buildInteractiveDockingHTML').replace(/^export\s+/, '')}\nreturn buildInteractiveDockingHTML;`
 );
 
-// Extract theme palette C from App.tsx
-const paletteMatch = appSrc.match(/const C\s*=\s*(\{[\s\S]*?\});/);
-assert.ok(paletteMatch, 'Could not extract palette C from App.tsx');
+// Extract theme palette C from src/theme.ts
+const themeSrc = fs.readFileSync(path.resolve('src/theme.ts'), 'utf8');
+const paletteMatch = themeSrc.match(/export const theme\s*=\s*(\{[\s\S]*?\});/);
+assert.ok(paletteMatch, 'Could not extract theme palette from src/theme.ts');
 const paletteC = evalTs(`return ${paletteMatch[1]};`);
 
 function hexToRgb(hex) {

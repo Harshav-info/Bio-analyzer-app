@@ -148,7 +148,8 @@ test('1. All 15 BioAnalyzer tool keys are recognized with exact detailed-context
   }
   assert.equal(TOOL_METADATA.dock.supportsDetailedContext, true);
   assert.equal(TOOL_METADATA.mutant.supportsDetailedContext, true);
-  assert.equal(TOOL_METADATA.gc.supportsDetailedContext, false);
+  assert.equal(TOOL_METADATA.gc.supportsDetailedContext, true);
+  assert.equal(TOOL_METADATA.pdb.supportsDetailedContext, true);
 });
 
 test('2. Context serialization produces valid JSON with schemaVersion 1.0', () => {
@@ -214,9 +215,9 @@ test('6. Mutation/frame changes update resolved HelixBot header indicator', () =
   };
   const resolved = resolveHelixBotContext('mutant', { mutant: snap }, 'mutant');
   assert.equal(resolved.availability, 'current');
-  assert.ok(resolved.headerIndicator.includes('Mutant Viewer'));
-  assert.ok(resolved.headerIndicator.includes('ALA46 → TRP'));
-  assert.ok(resolved.headerIndicator.includes('Frame 5/7'));
+  assert.ok(resolved.headerIndicator.includes('Mutant Viewer · Results available'));
+  assert.ok(resolved.secondaryIndicator.includes('ALA46 → TRP'));
+  assert.ok(resolved.secondaryIndicator.includes('Frame 5/7'));
 });
 
 test('7. Switching tabs preserves previous snapshots in provider map', () => {
@@ -229,12 +230,12 @@ test('7. Switching tabs preserves previous snapshots in provider map', () => {
     analysisId: 'sess-3ptb-001',
     data: sanitizeDockingContext(makeSampleDockingData()),
   };
-  const resolvedOnGc = resolveHelixBotContext('gc', { dock: dockSnap }, 'dock');
-  assert.equal(resolvedOnGc.availability, 'preserved_from_previous_tool');
-  assert.equal(resolvedOnGc.activeSnapshot, null);
-  assert.equal(resolvedOnGc.preservedSnapshot.toolKey, 'dock');
-  assert.ok(resolvedOnGc.headerIndicator.includes('GC Content · Detailed context not yet supported'));
-  assert.ok(resolvedOnGc.secondaryIndicator.includes('Molecular Docking'));
+  const resolvedOnPdb = resolveHelixBotContext('pdb', { dock: dockSnap }, 'dock');
+  assert.equal(resolvedOnPdb.availability, 'preserved_from_previous_tool');
+  assert.equal(resolvedOnPdb.activeSnapshot, null);
+  assert.equal(resolvedOnPdb.preservedSnapshot.toolKey, 'dock');
+  assert.ok(resolvedOnPdb.headerIndicator.includes('Previous analysis (Molecular Docking) · Results available'));
+  assert.ok(resolvedOnPdb.secondaryIndicator.includes('-6.20 kcal/mol'));
 });
 
 test('8. Old snapshots are never misrepresented as belonging to a different active tool', () => {
@@ -250,7 +251,7 @@ test('8. Old snapshots are never misrepresented as belonging to a different acti
   const resolvedOnEmptyMutant = resolveHelixBotContext('mutant', { dock: dockSnap }, 'dock');
   assert.equal(resolvedOnEmptyMutant.availability, 'preserved_from_previous_tool');
   assert.equal(resolvedOnEmptyMutant.activeSnapshot, null);
-  assert.ok(resolvedOnEmptyMutant.headerIndicator.includes('Previous analysis · Molecular Docking'));
+  assert.ok(resolvedOnEmptyMutant.headerIndicator.includes('Previous analysis (Molecular Docking) · Results available'));
 });
 
 test('9. Raw PDB, SDF, PDBQT, and FASTA contents are omitted by sanitizer', () => {
@@ -302,7 +303,7 @@ test('12. Missing results, NaN/Infinity, errors, and H2 disabled-AI boundary are
   assert.equal(clean.vinaScore, null);
   assert.equal(clean.activeError, 'Ligand pose is outside the prepared Vina search box.');
   assert.ok(appSrc.includes('BioAnalyzerContextProvider'));
-  assert.ok(appSrc.includes('AI_UNAVAILABLE_MSG'));
+  assert.ok(appSrc.includes('sendHelixBotMessage'));
   assert.ok(appSrc.includes('resolved.headerIndicator'));
 });
 

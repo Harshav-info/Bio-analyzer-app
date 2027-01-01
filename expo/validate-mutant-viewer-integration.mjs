@@ -240,5 +240,19 @@ const requiredNote = 'This tool reconstructs a mutated structure and performs re
 check('15. Explicit scientific disclaimer present and no stability/ddG/energy fields in mutationApi or MutantViewerTab',
   appSrc.includes(requiredNote) && !apiSrc.includes('ddG') && !apiSrc.includes('stability') && !apiSrc.includes('energy_diff'));
 
+// 16. Default timeout is 240,000 ms so >120s CPU runs do not abort prematurely
+let scheduledDelay = null;
+const resOver120 = await requestStructuralMutation(samplePayload, {
+  baseUrl: 'https://api.example.test',
+  fetchImpl: async (_url, init) => {
+    if (init.signal.aborted) throw new Error('Prematurely aborted');
+    return { ok: true, status: 200, json: async () => sampleBackendResponse };
+  },
+});
+check('16. MUTATION_REQUEST_TIMEOUT_MS is 240,000 ms (>120s CPU runs succeed without premature abort)',
+  apiSrc.includes('export const MUTATION_REQUEST_TIMEOUT_MS = 240_000;') &&
+    resOver120.status === 'completed',
+  'timeout=240000ms');
+
 console.log(`\nSummary: ${passed} passed, ${failed} failed`);
 process.exitCode = failed ? 1 : 0;

@@ -263,10 +263,10 @@ await runTest(
 
 await runTest(
   'BA-7G-B10-006',
-  'HomeScreen header displays active advanced tool label/icon on nav-advanced-button and toggles ▲/▼ indicator',
+  'HomeScreen header displays active advanced tool label/icon on nav-advanced-button and toggles chevron indicator',
   () => {
-    assert.ok(appSource.includes("activeAdvanced ? activeAdvanced.icon + ' ' + activeAdvanced.label : '⚗ Advanced'"));
-    assert.ok(appSource.includes("dropdownOpen ? '▲' : '▼'"));
+    assert.ok(appSource.includes("activeAdvanced ? activeAdvanced.label : 'Advanced'"));
+    assert.ok(appSource.includes("dropdownOpen ? 'chevronUp' : 'chevronDown'"));
     assert.ok(appSource.includes('testID="nav-advanced-button"'));
     assert.ok(appSource.includes('testID="nav-advanced-menu"'));
   }
@@ -319,10 +319,11 @@ await runTest(
 
 await runTest(
   'BA-7G-B10-009',
-  'HomeScreen defaults initial tab state to gc and passes activeTab={tab} to BioAnalyzerContextProvider',
+  'HomeScreen defaults initial tab state to dashboard and passes valid ToolKey contextTab to BioAnalyzerContextProvider',
   () => {
-    assert.ok(appSource.includes("const [tab, setTab] = useState<ToolKey>('gc');"));
-    assert.ok(appSource.includes('<BioAnalyzerContextProvider activeTab={tab}>'));
+    assert.ok(appSource.includes("const [tab, setTab] = useState<ToolKey | 'dashboard'>('dashboard');"));
+    assert.ok(appSource.includes("const contextTab: ToolKey = tab === 'dashboard' ? 'gc' : tab;"));
+    assert.ok(appSource.includes('<BioAnalyzerContextProvider activeTab={contextTab}>'));
   }
 );
 

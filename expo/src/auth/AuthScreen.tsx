@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView, Platform, ActivityIndicator,
 } from 'react-native';
 import { theme as C } from '../theme';
+import { LucideIcon } from '../components/LucideIcon';
 import { useAuth } from './AuthProvider';
 
 type Mode = 'login' | 'signup';
@@ -98,7 +99,7 @@ export function AuthScreen() {
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.brand}>
-          <View style={styles.logoIcon}><Text style={styles.logoGlyph}>⬡</Text></View>
+          <View style={styles.logoIcon}><LucideIcon name="dna" size={22} color={C.onNavy} /></View>
           <Text style={styles.logoText}>BioAnalyzer</Text>
           <Text style={styles.tagline}>DNA · FASTA · MOTIF · PHYLO · 3D STRUCTURE</Text>
         </View>
@@ -243,7 +244,7 @@ export function AuthScreen() {
 export function AuthLoadingScreen() {
   return (
     <View style={[styles.root, styles.center]} testID="auth-loading">
-      <View style={styles.logoIcon}><Text style={styles.logoGlyph}>⬡</Text></View>
+      <View style={styles.logoIcon}><LucideIcon name="dna" size={22} color={C.onNavy} /></View>
       <Text style={[styles.logoText, { marginTop: 14 }]}>BioAnalyzer</Text>
       <ActivityIndicator color={C.accent} size="large" style={{ marginTop: 24 }} />
       <Text style={styles.loadingText}>Restoring your session…</Text>
@@ -257,10 +258,10 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 20, paddingTop: 48, paddingBottom: 40 },
   brand: { alignItems: 'center', marginBottom: 22 },
   logoIcon: {
-    width: 44, height: 44, borderRadius: 8, backgroundColor: C.surface,
-    borderWidth: 1, borderColor: C.borderBright, alignItems: 'center', justifyContent: 'center',
+    width: 46, height: 46, borderRadius: 10, backgroundColor: C.navy,
+    borderWidth: 1, borderColor: C.navyBorder, alignItems: 'center', justifyContent: 'center',
   },
-  logoGlyph: { fontSize: 22, color: C.accent },
+  logoGlyph: { fontSize: 22, color: C.onNavy },
   logoText: { fontSize: 22, fontWeight: '700', color: C.white, letterSpacing: 0.4, marginTop: 10 },
   tagline: { fontSize: 10, color: C.muted, letterSpacing: 1.0, marginTop: 4, textAlign: 'center' },
   card: {
@@ -274,7 +275,7 @@ const styles = StyleSheet.create({
   modeBtn: { flex: 1, paddingVertical: 8, borderRadius: 4, alignItems: 'center' },
   modeBtnActive: { backgroundColor: C.accent },
   modeText: { fontSize: 13, fontWeight: '600', color: C.muted },
-  modeTextActive: { color: C.bg, fontWeight: '700' },
+  modeTextActive: { color: C.onAccent, fontWeight: '700' },
   title: { fontSize: 18, fontWeight: '700', color: C.white, marginBottom: 4 },
   subtitle: { fontSize: 13, color: C.muted, lineHeight: 19, marginBottom: 18 },
   banner: { borderWidth: 1, borderRadius: 6, padding: 12, marginBottom: 16 },
@@ -295,7 +296,7 @@ const styles = StyleSheet.create({
   },
   showText: { fontSize: 12, color: C.text, fontWeight: '600' },
   submit: { backgroundColor: C.accent, borderRadius: 6, paddingVertical: 12, alignItems: 'center', marginTop: 4 },
-  submitText: { color: C.bg, fontWeight: '700', fontSize: 15, letterSpacing: 0.3 },
+  submitText: { color: C.onAccent, fontWeight: '700', fontSize: 15, letterSpacing: 0.3 },
   switchRow: { marginTop: 16, alignItems: 'center' },
   switchText: { fontSize: 12, color: C.text },
   footer: { fontSize: 11, color: C.muted, marginTop: 20, letterSpacing: 0.4 },

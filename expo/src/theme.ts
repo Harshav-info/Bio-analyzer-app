@@ -1,23 +1,42 @@
-// Unified BioAnalyzer Scientific Workstation theme (Option A: Deep Navy Slate Dark).
-// Preserves root canvas `#020b12` (`rgb(2, 11, 18)`) for BA-RESP-006 compatibility.
+// BioAnalyzer Scientific Workstation Theme
+// Deep Navy Sidebar + Clean Off-White Workspace + Scientific Blue & Muted Teal accents.
 export const theme = {
-  bg: '#020b12',
-  surface: '#0c1622',
-  surface2: '#132132',
-  inputBg: '#08101a',
-  border: '#1e3044',
-  borderBright: '#2e4763',
-  accent: '#0ea5e9',
-  accentDim: 'rgba(14,165,233,0.12)',
-  accent2: '#14b8a6',
-  purple: '#818cf8',
-  gold: '#eab308',
-  warn: '#ef4444',
-  warnDim: 'rgba(239,68,68,0.12)',
-  green: '#22c55e',
-  text: '#cbd5e1',
-  muted: '#7f95ad',
-  white: '#f8fafc',
-  gcBar: '#0ea5e9',
-  atBar: '#334e68',
+  // Light scientific workspace surfaces
+  bg: '#f4f7fb',
+  surface: '#ffffff',
+  surface2: '#f1f5f9',
+  inputBg: '#f8fafc',
+  border: '#dbe3ee',
+  borderBright: '#b6c5d8',
+
+  // Deep navy navigation & brand surfaces
+  navy: '#0b192c',
+  navySurface: '#132642',
+  navyBorder: '#1e3a5f',
+  navyText: '#e2e8f0',
+  navyMuted: '#8ba3c4',
+
+  // Scientific accents (WCAG AA >= 4.5:1 on #f4f7fb and #ffffff)
+  accent: '#0369a1',
+  accentDim: 'rgba(3,105,161,0.10)',
+  accent2: '#0f766e',
+  accent2Dim: 'rgba(15,118,110,0.10)',
+  purple: '#4f46e5',
+  gold: '#b45309',
+  goldDim: 'rgba(180,83,9,0.10)',
+  warn: '#b91c1c',
+  warnDim: 'rgba(185,28,28,0.08)',
+  green: '#047857',
+  greenDim: 'rgba(4,120,87,0.10)',
+
+  // Typography
+  text: '#1e293b',
+  muted: '#64748b',
+  white: '#0f172a', // Primary high-contrast heading color on light cards
+  onAccent: '#ffffff',
+  onNavy: '#f8fafc',
+
+  // Data visualization bars
+  gcBar: '#0284c7',
+  atBar: '#cbd5e1',
 };
