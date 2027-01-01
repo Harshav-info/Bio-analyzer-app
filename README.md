@@ -3,30 +3,35 @@
 **BioAnalyzer** is a cross-platform bioinformatics analysis, 3D structural mutation, molecular docking, and AI-assisted research workstation powered by an **Expo / React Native** frontend (`expo/`) and a **FastAPI** structural biology backend.
 
 - **Primary Application (GitHub Pages):** `https://harshav-info.github.io/Bio-analyzer-app/` (deployed from `expo/` via `.github/workflows/bioanalyzer-pages-e2e.yml`)
-- **Legacy Prototype:** Root `app.py` and `requirements.txt` are temporarily retained as legacy Streamlit files and are no longer the primary deployed UI.
 
 ---
 
-## 1. Primary Application: Expo Frontend (`expo/`)
+## 1. Quick Start (Python Entry Point)
 
-The primary BioAnalyzer UI includes:
+After cloning the repository, install the Expo frontend dependencies once and launch the redesigned BioAnalyzer UI using the root Python entry point (`app.py` uses Python's standard library only):
+
+```bash
+cd expo
+cp .env.example .env   # Configure EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY, EXPO_PUBLIC_API_URL
+npm install
+cd ..
+python app.py
+```
+
+Open **`http://localhost:8081`** in your browser.
+
+*(Optional flags: `python app.py --port 8082` to choose a custom port, or `python app.py --check` to verify Node.js and `expo/node_modules`.)*
+
+---
+
+## 2. Primary Application Features (`expo/`)
+
 - Responsive desktop sidebar (`244 px`), `DashboardView` overview, and tablet/mobile layouts
 - **15 Bioinformatics Tools:** GC Content, Reverse Complement, Protein Translation, Sequence Alignment, Restriction Enzymes, ORF Finder, Primer Designer, Codon Usage, Molecular Weight, FASTA Parser, 3D PDB Viewer, Mutant Viewer (OpenMM + PDBFixer), Molecular Docking (AutoDock Vina / Drag-and-Score), Motif Finder, and Phylogenetic Tree
 - **HelixBot:** Context-aware scientific assistant (`src/services/helixbotApi.ts`)
 - **Authentication & Persistence:** Supabase Auth (`AuthGate`) and mutation history persistence
 
-### Local Development (Frontend)
-
-```bash
-cd expo
-cp .env.example .env   # Configure EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY, EXPO_PUBLIC_API_URL
-npm ci
-npm run web            # http://localhost:8081
-```
-
 ### Production Web Build (GitHub Pages)
-
-The production web bundle is built with Expo's web exporter using `EXPO_BASE_URL=/Bio-analyzer-app`:
 
 ```bash
 cd expo
@@ -37,7 +42,7 @@ npm run build:web:gh-pages
 
 ---
 
-## 2. Structural & Docking Backend (FastAPI in WSL)
+## 3. Structural & Docking Backend (FastAPI in WSL)
 
 For local development with structural mutation and docking:
 
@@ -49,7 +54,7 @@ uvicorn api.fastapi_app:app --host 0.0.0.0 --port 8000
 
 ---
 
-## 3. Validation & Testing
+## 4. Validation & Testing
 
 From `expo/`:
 
@@ -62,13 +67,7 @@ npm run test:frontend
 
 ---
 
-## 4. Security Reminders
+## 5. Security Reminders
 
 - Never commit `.env`, API keys, Supabase service-role keys, or provider secrets.
 - Keep all AI provider keys (`GROQ_API_KEY`) strictly on the FastAPI backend.
-
----
-
-## 5. Legacy Streamlit Prototype (Temporary)
-
-`app.py` and `requirements.txt` remain temporarily at the repository root for archival reference only (`streamlit run app.py`).
