@@ -140,7 +140,7 @@ export function buildMultiFrameMutantHTML(
   <div id="hud-frame" class="pill">Loading…</div>
 </div>
 <div id="viewer"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.1.0/3Dmol-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.1.0/3Dmol-min.js" integrity="sha384-TxfnTy2TY3ms7kc3hVNjePx2ekn5oouyllBzqjsaZMmtran9oNs+yTKd0TY+x0eY" crossorigin="anonymous"></script>
 <script>
 var FRAMES = ${payloadJson};
 var TARGET_CHAIN = ${safeChain};
@@ -192,8 +192,27 @@ function showFrame(idx) {
 
 window.showFrame = showFrame;
 
+function getExpectedParentOrigin() {
+  try {
+    if (window.parent && window.parent !== window && window.parent.location && window.parent.location.origin && window.parent.location.origin !== "null") {
+      return window.parent.location.origin;
+    }
+  } catch (e) {}
+  try {
+    if (document.referrer) {
+      return new URL(document.referrer).origin;
+    }
+  } catch (e) {}
+  if (window.location && window.location.origin && window.location.origin !== "null") {
+    return window.location.origin;
+  }
+  return null;
+}
+
 window.addEventListener("message", function(ev) {
-  if (ev && ev.data && ev.data.type === "SET_FRAME") {
+  var expectedOrigin = getExpectedParentOrigin();
+  if (!ev || ev.source !== window.parent || !expectedOrigin || ev.origin !== expectedOrigin) return;
+  if (ev.data && typeof ev.data === "object" && ev.data.type === "SET_FRAME") {
     showFrame(ev.data.index);
   }
 });

@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0.0",
+  "run_key": "2026-12-11_run-11",
+  "date_utc": "2026-12-11",
+  "generated_at_utc": "2026-12-11T16:41:25Z",
+  "run_number": 11,
+  "run_id": "48826880464",
+  "run_attempt": 1,
+  "run_url": "https://github.com/Harshav-info/Bio-analyzer-app/actions/runs/48826880464",
+  "commit_sha": "13ee223278b078e5bc558d4084854b5fa087e8c1",
+  "branch": "feat/selenium-e2e-framework",
+  "deployment_url": "https://harshav-info.github.io/Bio-analyzer-app/",
+  "completeness": "COMPLETE",
+  "suites": {
+    "authenticated": {
+      "present": true,
+      "job_status": "success",
+      "scheduled": 35,
+      "passed": 35,
+      "passed_full": 32,
+      "passed_partial": 3,
+      "flaky": 0,
+      "failed_app": 0,
+      "failed_infra": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "retries_enabled": true,
+      "flaky_measurement_status": "MEASURED",
+      "flaky_rate_pct": 0.0,
+      "gate_verdict": "APPROVED"
+    },
+    "unauthenticated": {
+      "present": true,
+      "job_status": "failure",
+      "scheduled": 11,
+      "passed": 10,
+      "passed_full": 10,
+      "passed_partial": 0,
+      "flaky": 0,
+      "failed_app": 1,
+      "failed_infra": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "retries_enabled": true,
+      "flaky_measurement_status": "MEASURED",
+      "flaky_rate_pct": 0.0,
+      "gate_verdict": "FAIL"
+    }
+  },
+  "metrics": {
+    "total_live": 46,
+    "executed": 46,
+    "passed": 45,
+    "passed_full": 42,
+    "passed_partial": 3,
+    "flaky": 0,
+    "failed_app": 1,
+    "failed_infra": 0,
+    "skipped": 0,
+    "blocked": 0,
+    "overall_pass_pct": 97.83,
+    "critical_total": 8,
+    "critical_nonpass": 0,
+    "critical_fail_pct": 0.0,
+    "duration_seconds": 127.93,
+    "flaky_measurement_status": "MEASURED",
+    "flaky_rate_pct": 0.0,
+    "gate_verdict": "FAIL"
+  },
+  "flaky_cases": [],
+  "failed_cases": [
+    {
+      "case_id": "BA-7G-AUTHZ-001",
+      "module": "Auth & Session",
+      "severity": "High",
+      "outcome": "failed_app",
+      "attempts": 2,
+      "failure_reason": "e2e/tests/test_auth.py:486: in test_ba_7g_authz_001_direct_subpath_and_hash_access_gated_unauthenticated\n    assert_zero_severe_console_errors(driver, test_config.secret_values())\ne2e/tests/_helpers.py:26: in assert_zero_severe_console_erro"
+    }
+  ]
+}

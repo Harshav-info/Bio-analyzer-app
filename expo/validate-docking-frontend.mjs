@@ -181,10 +181,10 @@ await test('5. Interactive 3Dmol HTML preserves camera view, draws binding box, 
 
 await test('6. App.tsx DockingTab integrates Prepare, Drag-and-Score, Local Optimize Accept/Reject, Auto-Dock + Cancel, and removes old proximity preview', async () => {
   assert.ok(appSrc.includes('Prepare Receptor &amp; Ligand') || appSrc.includes('Prepare Receptor & Ligand'));
-  assert.ok(appSrc.includes('🎥 Camera Orbit') && appSrc.includes('✋ Drag Ligand'));
-  assert.ok(appSrc.includes('⚡ Local Optimize Pose'));
+  assert.ok(appSrc.includes('Camera Orbit') && appSrc.includes('Drag Ligand'));
+  assert.ok(appSrc.includes('Local Optimize Pose'));
   assert.ok(appSrc.includes('✓ Accept Optimized') && appSrc.includes('✕ Keep Manual'));
-  assert.ok(appSrc.includes('🚀 Run Automatic Docking'));
+  assert.ok(appSrc.includes('Run Automatic Docking'));
   assert.ok(appSrc.includes('INTERACTION ANALYSIS (SEPARATE FROM VINA SCORE)'));
   assert.ok(!appSrc.includes('function buildDockingHTML('));
   assert.ok(!appSrc.includes('computeProximity'));

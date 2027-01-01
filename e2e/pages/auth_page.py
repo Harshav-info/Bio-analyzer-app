@@ -52,6 +52,9 @@ class AuthPage(BasePage):
     def select_mode(self, mode: Literal["login", "signup"]) -> None:
         self.click_testid(self.mode_tab_id(mode))
 
+    def click_switch_mode_link(self) -> None:
+        self.click_testid(self.SWITCH_MODE_LINK)
+
     def toggle_password_visibility(self) -> None:
         self.click_testid(self.TOGGLE_PASSWORD)
 

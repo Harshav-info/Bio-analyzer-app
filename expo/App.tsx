@@ -1,15 +1,54 @@
 import {
   View, Text, TextInput, TouchableOpacity, ScrollView,
   StyleSheet, Animated, Easing, Modal, KeyboardAvoidingView,
-  Platform, ActivityIndicator, Alert, Dimensions, Share,
+  Platform, ActivityIndicator, Alert, Dimensions, Share, useWindowDimensions,
 } from 'react-native';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, type ReactNode } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { WebView } from 'react-native-webview';
 import { AuthProvider, useAuth } from './src/auth/AuthProvider';
 import { AuthGate } from './src/auth/AuthGate';
 import { SignOutButton } from './src/auth/SignOutButton';
+import { theme as C } from './src/theme';
+import { LucideIcon, type LucideIconName } from './src/components/LucideIcon';
+import { DashboardView } from './src/components/DashboardView';
+import { ScientificInsightsPanel } from './src/components/ScientificInsightsPanel';
+import { SequenceTypeSelector } from './src/components/SequenceTypeSelector';
+import { SequenceFileUpload } from './src/components/SequenceFileUpload';
+import {
+  parseSequenceFileContent,
+  pickAndReadSequenceFile,
+} from './src/services/sequenceFile';
+import {
+  sendHelixBotMessage,
+  HelixBotApiError,
+  type HelixBotHistoryTurn,
+} from './src/services/helixbotApi';
+import {
+  type SequenceType,
+  SEQUENCE_TYPE_META,
+  RNA_COMP,
+  RNA_MW_TABLE,
+  AA_MW_TABLE,
+  validateSequenceByType,
+  cleanSequenceByType,
+  getSequenceValidationError,
+  rnaCodonToDna,
+} from './src/services/sequenceTypes';
+import {
+  buildGCInsights,
+  buildPrimerInsights,
+  buildORFInsights,
+  buildRestrictionInsights,
+  buildRCInsights,
+  buildTranslationInsights,
+  buildCodonInsights,
+  buildMotifInsights,
+  buildAlignInsights,
+  buildMWInsights,
+  type ScientificInsightContent,
+} from './src/services/scientificInsights';
 import {
   requestStructuralMutation,
   MutationApiError,
@@ -97,40 +136,30 @@ function showAlert(title: string, message?: string) {
 
 const { width: SW } = Dimensions.get('window');
 
-const C = {
-  bg: '#020b12', surface: '#071825', surface2: '#0a2235',
-  border: '#0e3a55', borderBright: '#1a5a7a',
-  accent: '#00e5c0', accentDim: 'rgba(0,229,192,0.15)',
-  accent2: '#00b8ff', purple: '#a78bfa', gold: '#f9a825',
-  warn: '#ff6b6b', green: '#66bb6a',
-  text: '#cce8e0', muted: '#3a7a6a', white: '#ffffff',
-  gcBar: '#00e5c0', atBar: '#1a6678',
-};
-
 const BASE_COLOR: Record<string, string> = {
-  A: '#f9a825', T: '#ef5350', U: '#ef5350', G: '#66bb6a', C: '#42a5f5',
+  A: '#d97706', T: '#dc2626', U: '#dc2626', G: '#059669', C: '#0284c7',
 };
 
 const TABS = [
-  { key: 'gc', label: 'GC', icon: '◎', testID: 'nav-gc-content' },
-  { key: 'rc', label: 'RevComp', icon: '⇄', testID: 'nav-reverse-complement' },
-  { key: 'trans', label: 'Protein', icon: '⬡', testID: 'nav-protein-translation' },
-  { key: 'align', label: 'Align', icon: '≡', testID: 'nav-sequence-alignment' },
-  { key: 're', label: 'Enzymes', icon: '✂', testID: 'nav-restriction-enzymes' },
-  { key: 'orf', label: 'ORF', icon: '▶', testID: 'nav-orf-finder' },
-  { key: 'primer', label: 'Primer', icon: '⫶', testID: 'nav-primer-designer' },
-  { key: 'codon', label: 'Codon', icon: '⊞', testID: 'nav-codon-usage' },
-  { key: 'mw', label: 'MW', icon: '⚖', testID: 'nav-molecular-weight' },
-  { key: 'mutant', label: 'Mutant', icon: '🧬', testID: 'nav-mutant-viewer' },
-  { key: 'dock', label: 'Docking', icon: '⚓', testID: 'nav-ligand-docking' },
+  { key: 'gc', label: 'GC Content', icon: 'GC', lucideIcon: 'barChart' as LucideIconName, testID: 'nav-gc-content' },
+  { key: 'rc', label: 'RevComp', icon: 'RC', lucideIcon: 'refresh' as LucideIconName, testID: 'nav-reverse-complement' },
+  { key: 'trans', label: 'Protein', icon: 'AA', lucideIcon: 'dna' as LucideIconName, testID: 'nav-protein-translation' },
+  { key: 'align', label: 'Align', icon: 'AL', lucideIcon: 'layers' as LucideIconName, testID: 'nav-sequence-alignment' },
+  { key: 're', label: 'Enzymes', icon: 'RE', lucideIcon: 'scissors' as LucideIconName, testID: 'nav-restriction-enzymes' },
+  { key: 'orf', label: 'ORF', icon: 'ORF', lucideIcon: 'search' as LucideIconName, testID: 'nav-orf-finder' },
+  { key: 'primer', label: 'Primer', icon: 'PR', lucideIcon: 'sliders' as LucideIconName, testID: 'nav-primer-designer' },
+  { key: 'codon', label: 'Codon', icon: 'CD', lucideIcon: 'activity' as LucideIconName, testID: 'nav-codon-usage' },
+  { key: 'mw', label: 'MW', icon: 'MW', lucideIcon: 'scale' as LucideIconName, testID: 'nav-molecular-weight' },
+  { key: 'mutant', label: 'Mutant', icon: 'MT', lucideIcon: 'flask' as LucideIconName, testID: 'nav-mutant-viewer' },
+  { key: 'dock', label: 'Docking', icon: 'DK', lucideIcon: 'target' as LucideIconName, testID: 'nav-ligand-docking' },
 ];
 
 // Advanced tools shown in dropdown menu
 const ADVANCED_TABS = [
-  { key: 'fasta', label: 'FASTA Parser', icon: '📂', testID: 'nav-fasta-parser' },
-  { key: 'pdb', label: '3D PDB Viewer', icon: '🔬', testID: 'nav-pdb-viewer' },
-  { key: 'motif', label: 'Motif Finder', icon: '🔍', testID: 'nav-motif-finder' },
-  { key: 'phylo', label: 'Phylogenetic Tree', icon: '🌿', testID: 'nav-phylogenetic-tree' },
+  { key: 'fasta', label: 'FASTA Parser', icon: 'FA', lucideIcon: 'fileText' as LucideIconName, testID: 'nav-fasta-parser' },
+  { key: 'pdb', label: '3D PDB Viewer', icon: '3D', lucideIcon: 'atom' as LucideIconName, testID: 'nav-pdb-viewer' },
+  { key: 'motif', label: 'Motif Finder', icon: 'MF', lucideIcon: 'microscope' as LucideIconName, testID: 'nav-motif-finder' },
+  { key: 'phylo', label: 'Phylogenetic Tree', icon: 'PH', lucideIcon: 'gitBranch' as LucideIconName, testID: 'nav-phylogenetic-tree' },
 ];
 
 const CODON_TABLE: Record<string, string> = {
@@ -328,10 +357,29 @@ function ExportBtn({ onPress, label = 'Export CSV', testID }: { onPress: () => v
     <Text style={styles.exportBtnText}>⬇ {label}</Text>
   </TouchableOpacity>);
 }
-function SeqInput({ value, onChange, error, label = 'DNA Sequence', testID, errorTestID }: { value: string; onChange: (v: string) => void; error: string; label?: string; testID?: string; errorTestID?: string }) {
+function SeqInput({
+  value,
+  onChange,
+  error,
+  label,
+  placeholder,
+  seqType = 'DNA',
+  testID,
+  errorTestID,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  error: string;
+  label?: string;
+  placeholder?: string;
+  seqType?: SequenceType;
+  testID?: string;
+  errorTestID?: string;
+}) {
+  const meta = SEQUENCE_TYPE_META[seqType];
   return (<>
-    <Text style={styles.inputLabel}>{label}</Text>
-    <TextInput testID={testID} value={value} onChangeText={onChange} placeholder="e.g. ATGCGCATTAGC…"
+    <Text style={styles.inputLabel}>{label ?? meta.inputLabel}</Text>
+    <TextInput testID={testID} value={value} onChangeText={onChange} placeholder={placeholder ?? meta.placeholder}
       placeholderTextColor={C.muted} autoCapitalize="characters" multiline
       style={[styles.input, error ? styles.inputError : null]} />
     {error ? <Text testID={errorTestID} style={styles.errorText}>{error}</Text> : null}
@@ -363,7 +411,12 @@ function PlatformWebView({
     if (typeof frameCommand !== 'number') return;
     if (Platform.OS === 'web') {
       try {
-        iframeRef.current?.contentWindow?.postMessage({ type: 'SET_FRAME', index: frameCommand }, '*');
+        const targetOrigin = typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
+          ? window.location.origin
+          : null;
+        if (targetOrigin) {
+          iframeRef.current?.contentWindow?.postMessage({ type: 'SET_FRAME', index: frameCommand }, targetOrigin);
+        }
       } catch {
         // ignore cross-frame postMessage errors during initial mount
       }
@@ -376,10 +429,15 @@ function PlatformWebView({
     if (!dockingCommand) return;
     if (Platform.OS === 'web') {
       try {
-        iframeRef.current?.contentWindow?.postMessage(
-          { type: 'DOCKING_CMD', ...dockingCommand.payload },
-          '*'
-        );
+        const targetOrigin = typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
+          ? window.location.origin
+          : null;
+        if (targetOrigin) {
+          iframeRef.current?.contentWindow?.postMessage(
+            { type: 'DOCKING_CMD', ...dockingCommand.payload },
+            targetOrigin
+          );
+        }
       } catch {
         // ignore during initial mount
       }
@@ -395,8 +453,9 @@ function PlatformWebView({
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const handler = (ev: MessageEvent) => {
       if (!onMsgRef.current) return;
-      if (iframeRef.current?.contentWindow && ev.source !== iframeRef.current.contentWindow) return;
-      if (ev.data && typeof ev.data === 'object') {
+      if (ev.origin !== window.location.origin) return;
+      if (!iframeRef.current?.contentWindow || ev.source !== iframeRef.current.contentWindow) return;
+      if (ev.data && typeof ev.data === 'object' && typeof ev.data.type === 'string') {
         onMsgRef.current(ev.data);
       }
     };
@@ -478,64 +537,210 @@ function DNAHelixAvatar({ size = 56, pulse = false }: { size?: number; pulse?: b
   );
 }
 
-type Msg = { role: 'user' | 'assistant'; text: string };
+type Msg = { role: 'user' | 'assistant'; text: string; disclaimer?: string };
 
-const AI_UNAVAILABLE_MSG =
-  'AI functionality is temporarily unavailable while secure backend integration is pending.';
+const HELIXBOT_WELCOME_MSG =
+  "Hi! I'm HelixBot — your BioAnalyzer scientific assistant. Ask about your active tool results, sequences, mutations, docking scores, or bioinformatics concepts.";
+
+function FormattedReplyText({ text, isUser }: { text: string; isUser?: boolean }) {
+  if (isUser) {
+    return <Text style={[styles.msgText, { color: C.onAccent }]}>{text}</Text>;
+  }
+  const segments = text.split(/(```[\s\S]*?```)/g).filter(Boolean);
+  return (
+    <View style={{ gap: 6, maxWidth: '100%', minWidth: 0 }}>
+      {segments.map((seg, idx) => {
+        if (seg.startsWith('```') && seg.endsWith('```')) {
+          const code = seg.replace(/^```[^\n]*\n?/, '').replace(/```$/, '').trim();
+          return (
+            <ScrollView
+              key={idx}
+              horizontal
+              showsHorizontalScrollIndicator
+              style={{ backgroundColor: C.surface2, borderWidth: 1, borderColor: C.border, borderRadius: 6, maxWidth: '100%' }}
+              contentContainerStyle={{ padding: 8 }}
+            >
+              <Text selectable style={{ fontFamily: 'monospace', fontSize: 11, color: C.accent, lineHeight: 16 }}>
+                {code}
+              </Text>
+            </ScrollView>
+          );
+        }
+        const lines = seg.split('\n');
+        return (
+          <View key={idx} style={{ gap: 3, maxWidth: '100%', minWidth: 0 }}>
+            {lines.map((rawLine, li) => {
+              const line = rawLine.trimEnd();
+              if (!line.trim()) return <View key={li} style={{ height: 3 }} />;
+              const isHeading = /^#{1,3}\s+/.test(line);
+              const isBullet = /^[-*]\s+/.test(line.trim());
+              const display = isHeading
+                ? line.replace(/^#{1,3}\s+/, '')
+                : isBullet
+                  ? '• ' + line.trim().slice(2)
+                  : line;
+              const parts = display.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
+              return (
+                <Text
+                  key={li}
+                  style={[
+                    styles.msgText,
+                    isHeading && { fontWeight: '700', color: C.white, marginTop: 2 },
+                  ]}
+                >
+                  {parts.map((part, pi) => {
+                    if (part.startsWith('**') && part.endsWith('**')) {
+                      return (
+                        <Text key={pi} style={{ fontWeight: '700', color: C.white }}>
+                          {part.slice(2, -2)}
+                        </Text>
+                      );
+                    }
+                    if (part.startsWith('`') && part.endsWith('`')) {
+                      return (
+                        <Text key={pi} style={{ fontFamily: 'monospace', color: C.accent }}>
+                          {part.slice(1, -1)}
+                        </Text>
+                      );
+                    }
+                    return <Text key={pi}>{part}</Text>;
+                  })}
+                </Text>
+              );
+            })}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
 
 function AIAssistant() {
-  const { resolved } = useBioAnalyzerContext();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 960;
+  const isTablet = width >= 600 && width < 960;
+  const { resolved, clearAllContext } = useBioAnalyzerContext();
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([
-    { role: 'assistant', text: `Hi! I'm HelixBot 🧬 — your BioAnalyzer assistant. ${AI_UNAVAILABLE_MSG}` },
+    { role: 'assistant', text: HELIXBOT_WELCOME_MSG },
   ]);
   const [input, setInput] = useState('');
-  const [loading] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [activeModel, setActiveModel] = useState('');
   const scrollRef = useRef<any>(null);
-  const bounceAnim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.loop(Animated.sequence([
-      Animated.timing(bounceAnim, { toValue: -6, duration: 900, useNativeDriver: Platform.OS !== 'web', easing: Easing.inOut(Easing.ease) }),
-      Animated.timing(bounceAnim, { toValue: 0, duration: 900, useNativeDriver: Platform.OS !== 'web', easing: Easing.inOut(Easing.ease) }),
-    ])).start();
-  }, []);
-  const send = () => {
+  const abortRef = useRef<AbortController | null>(null);
+
+  const clearChat = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setLoading(false);
+    setErrorMsg('');
+    setMsgs([{ role: 'assistant', text: HELIXBOT_WELCOME_MSG }]);
+  };
+
+  const send = async () => {
     const text = input.trim();
     if (!text || loading) return;
+
+    const history: HelixBotHistoryTurn[] = msgs
+      .slice(1)
+      .map((m) => ({ role: m.role, content: m.text }));
+
     setInput('');
-    setMsgs(prev => [...prev, { role: 'user', text }, { role: 'assistant', text: AI_UNAVAILABLE_MSG }]);
-    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+    setErrorMsg('');
+    setMsgs((prev) => [...prev, { role: 'user', text }]);
+    setLoading(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const res = await sendHelixBotMessage({
+        message: text,
+        history,
+        resolvedContext: resolved,
+        signal: controller.signal,
+      });
+      setActiveModel(res.model);
+      setMsgs((prev) => [
+        ...prev,
+        { role: 'assistant', text: res.reply, disclaimer: res.disclaimer },
+      ]);
+    } catch (err: unknown) {
+      if (err instanceof HelixBotApiError && err.kind === 'cancelled') {
+        return;
+      }
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'HelixBot could not process your request. Please retry.';
+      setErrorMsg(msg);
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
+      setLoading(false);
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+    }
   };
   return (
     <>
-      <Animated.View style={[styles.fabWrap, { transform: [{ translateY: bounceAnim }] }]}>
+      <View style={styles.fabWrap}>
         <TouchableOpacity testID="helixbot-open-button" style={styles.fab} onPress={() => setOpen(true)} activeOpacity={0.85}>
-          <DNAHelixAvatar size={52} pulse={!open} />
+          <LucideIcon name="bot" size={16} color={C.onNavy} />
+          <Text style={styles.fabLabel}>HelixBot</Text>
         </TouchableOpacity>
-        <View style={styles.fabBadge}><Text style={styles.fabBadgeText}>AI</Text></View>
-      </Animated.View>
+      </View>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
           <TouchableOpacity testID="helixbot-overlay" style={styles.modalOverlay} activeOpacity={1} onPress={() => setOpen(false)} />
-          <View testID="helixbot-drawer" style={styles.chatSheet}>
+          <View
+            testID="helixbot-drawer"
+            style={[
+              styles.chatSheet,
+              isDesktop ? styles.chatSheetDesktop : isTablet ? styles.chatSheetTablet : styles.chatSheetMobile,
+            ]}
+          >
             <View style={styles.chatHeader}>
-              <DNAHelixAvatar size={42} />
-              <View style={{ flex: 1, marginLeft: 10 }}>
+              <DNAHelixAvatar size={40} />
+              <View style={{ flex: 1, minWidth: 0, marginLeft: 10 }}>
                 <Text style={styles.chatTitle}>HelixBot</Text>
-                <Text testID="helixbot-status-subtitle" style={styles.chatSubtitle}>AI ASSISTANT · BACKEND PENDING</Text>
+                <Text testID="helixbot-status-subtitle" style={styles.chatSubtitle} numberOfLines={1}>
+                  {activeModel ? `SCIENTIFIC AI · ${activeModel}` : 'SCIENTIFIC AI · GROQ'}
+                </Text>
               </View>
-              <TouchableOpacity testID="helixbot-close-button" onPress={() => setOpen(false)} style={styles.chatClose}>
-                <Text style={{ color: C.muted, fontSize: 18 }}>✕</Text>
+              <TouchableOpacity
+                testID="helixbot-clear-button"
+                onPress={clearChat}
+                style={[styles.chatClose, { marginRight: 6, paddingHorizontal: 8, width: 'auto', flexShrink: 0 }]}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '700', color: C.muted }}>Clear</Text>
+              </TouchableOpacity>
+              <TouchableOpacity testID="helixbot-close-button" onPress={() => setOpen(false)} style={[styles.chatClose, { flexShrink: 0 }]}>
+                <LucideIcon name="close" size={18} color={C.muted} />
               </TouchableOpacity>
             </View>
-            <View testID="helixbot-context-banner" style={{ paddingHorizontal: 14, paddingVertical: 7, backgroundColor: '#030f1a', borderBottomWidth: 1, borderBottomColor: C.border }}>
-              <Text style={{ color: resolved.availability === 'current' ? C.accent : C.gold, fontSize: 10, fontWeight: '700' }} numberOfLines={1}>
-                {resolved.headerIndicator}
-              </Text>
-              {resolved.secondaryIndicator && (
-                <Text style={{ color: C.muted, fontSize: 10, marginTop: 2 }} numberOfLines={1}>
-                  {resolved.secondaryIndicator}
+            <View testID="helixbot-context-banner" style={{ paddingHorizontal: 14, paddingVertical: 8, backgroundColor: C.surface2, borderBottomWidth: 1, borderBottomColor: C.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexShrink: 0 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ color: resolved.availability === 'current' ? C.accent : resolved.availability === 'preserved_from_previous_tool' ? C.gold : C.muted, fontSize: 10, fontWeight: '700' }}>
+                  {resolved.headerIndicator}
                 </Text>
+                {resolved.secondaryIndicator && (
+                  <Text style={{ color: C.muted, fontSize: 10, marginTop: 2 }}>
+                    {resolved.secondaryIndicator}
+                  </Text>
+                )}
+              </View>
+              {(resolved.activeSnapshot || resolved.preservedSnapshot) && (
+                <TouchableOpacity
+                  testID="helixbot-clear-context-button"
+                  onPress={clearAllContext}
+                  style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface }}
+                  activeOpacity={0.8}
+                >
+                  <Text style={{ fontSize: 10, fontWeight: '700', color: C.muted }}>Clear Context</Text>
+                </TouchableOpacity>
               )}
             </View>
             <ScrollView testID="helixbot-messages" ref={scrollRef} style={styles.chatMsgs} contentContainerStyle={{ padding: 12, gap: 10 }}
@@ -544,18 +749,35 @@ function AIAssistant() {
                 <View key={i} testID={`helixbot-message-${m.role}-${i}`} style={[styles.msgRow, m.role === 'user' && styles.msgRowUser]}>
                   <View style={[styles.msgBubble, m.role === 'user' ? styles.msgUser : styles.msgBot]}>
                     {m.role === 'assistant' && <View style={{ marginBottom: 6 }}><DNAHelixAvatar size={24} /></View>}
-                    <Text style={[styles.msgText, m.role === 'user' && { color: C.bg }]}>{m.text}</Text>
+                    <FormattedReplyText text={m.text} isUser={m.role === 'user'} />
+                    {m.disclaimer && (
+                      <Text style={{ fontSize: 10, color: C.muted, marginTop: 6, fontStyle: 'italic' }}>
+                        {m.disclaimer}
+                      </Text>
+                    )}
                   </View>
                 </View>
               ))}
-              {loading && <View style={styles.msgRow}><View style={styles.msgBubble}><ActivityIndicator color={C.accent} size="small" /><Text style={[styles.msgText, { marginLeft: 8, opacity: 0.6 }]}>Thinking…</Text></View></View>}
+              {loading && (
+                <View testID="helixbot-loading" style={styles.msgRow}>
+                  <View style={[styles.msgBubble, styles.msgBot, { flexDirection: 'row', alignItems: 'center' }]}>
+                    <ActivityIndicator color={C.accent} size="small" />
+                    <Text style={[styles.msgText, { marginLeft: 8, opacity: 0.7 }]}>Thinking…</Text>
+                  </View>
+                </View>
+              )}
+              {errorMsg ? (
+                <View testID="helixbot-error" style={{ backgroundColor: '#ff6b6b18', borderWidth: 1, borderColor: C.warn, borderRadius: 8, padding: 10 }}>
+                  <Text style={{ color: C.warn, fontSize: 12 }}>{errorMsg}</Text>
+                </View>
+              ) : null}
             </ScrollView>
             <View style={styles.chatInputRow}>
               <TextInput testID="helixbot-input" value={input} onChangeText={setInput} placeholder="Ask about your results…" placeholderTextColor={C.muted}
-                style={styles.chatInput} multiline maxLength={500} onSubmitEditing={send} returnKeyType="send" />
+                style={styles.chatInput} multiline maxLength={1500} onSubmitEditing={send} returnKeyType="send" />
               <TouchableOpacity testID="helixbot-send-button" style={[styles.sendBtn, (!input.trim() || loading) ? { opacity: 0.4 } : null]}
                 onPress={send} disabled={!input.trim() || loading} activeOpacity={0.8}>
-                <Text style={styles.sendBtnText}>↑</Text>
+                <LucideIcon name="send" size={16} color={C.onAccent} />
               </TouchableOpacity>
             </View>
           </View>
@@ -581,54 +803,245 @@ function BaseTag({ base, count, total }: { base: string; count: number; total: n
 
 // ─── TAB SCREENS ───
 
+function ToolWithInsights({
+  insight,
+  testID,
+  children,
+}: {
+  insight: ScientificInsightContent;
+  testID?: string;
+  children: ReactNode;
+}) {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 960;
+  return (
+    <ScrollView contentContainerStyle={styles.tabContent}>
+      <View style={isDesktop ? styles.toolSplitDesktop : styles.toolSplitMobile}>
+        <View style={styles.toolMainCol}>{children}</View>
+        <ScientificInsightsPanel insight={insight} testID={testID} />
+      </View>
+    </ScrollView>
+  );
+}
+
 function GCTab() {
+  const { publishToolContext } = useBioAnalyzerContext();
+  const [seqType, setSeqType] = useState<'DNA' | 'RNA'>('DNA');
   const [seq, setSeq] = useState(''); const [err, setErr] = useState(''); const [result, setResult] = useState<any>(null); const { anim, run } = useFade();
-  const onChange = (v: string) => { setSeq(v); setErr(v && !validate(v) ? 'Only A, T, G, C characters allowed' : ''); };
-  const calc = () => { const t = seq.trim(); if (!t) { setErr('Enter a DNA sequence'); return; } if (!validate(t)) return; const s = cleanSeq(t); if (!s.length) { setErr('No valid bases'); return; } const G = (s.match(/G/g) || []).length, Cb = (s.match(/C/g) || []).length, A = (s.match(/A/g) || []).length, T = (s.match(/T/g) || []).length; const gc = ((G + Cb) / s.length) * 100; setResult({ G, C: Cb, A, T, len: s.length, gc, at: 100 - gc }); run(); };
+  const onSelectType = (next: SequenceType) => {
+    const t = next === 'RNA' ? 'RNA' : 'DNA';
+    setSeqType(t);
+    setResult(null);
+    setErr(getSequenceValidationError(seq, t));
+  };
+  const onChange = (v: string) => { setSeq(v); setErr(v && !validateSequenceByType(v, seqType) ? (seqType === 'DNA' ? 'Only A, T, G, C characters allowed' : SEQUENCE_TYPE_META[seqType].invalidError) : ''); };
+  const calc = () => {
+    const t = seq.trim();
+    if (!t) { setErr(seqType === 'DNA' ? 'Enter a DNA sequence' : SEQUENCE_TYPE_META[seqType].emptyError); return; }
+    if (!validateSequenceByType(t, seqType)) { setErr(SEQUENCE_TYPE_META[seqType].invalidError); return; }
+    const s = cleanSequenceByType(t, seqType);
+    if (!s.length) { setErr('No valid bases'); return; }
+    const G = (s.match(/G/g) || []).length, Cb = (s.match(/C/g) || []).length, A = (s.match(/A/g) || []).length;
+    const T = seqType === 'DNA' ? (s.match(/T/g) || []).length : 0;
+    const U = seqType === 'RNA' ? (s.match(/U/g) || []).length : 0;
+    const gc = ((G + Cb) / s.length) * 100;
+    const nextRes = { G, C: Cb, A, T, U, len: s.length, gc, at: 100 - gc, seqType };
+    setResult(nextRes);
+    const tmC = s.length < 14
+      ? (A + (seqType === 'RNA' ? U : T)) * 2 + (G + Cb) * 4
+      : Number((64.9 + (41 * (G + Cb - 16.4)) / s.length).toFixed(1));
+    publishToolContext('gc', {
+      status: 'ready',
+      data: {
+        kind: 'generic',
+        summary: {
+          headline: `${seqType} · ${gc.toFixed(1)}% GC · ${s.length} ${seqType === 'RNA' ? 'nt' : 'bp'}`,
+          seqType,
+          length: s.length,
+          gcPct: Number(gc.toFixed(2)),
+          atOrAuPct: Number((100 - gc).toFixed(2)),
+          tmC,
+          A,
+          T_or_U: seqType === 'RNA' ? U : T,
+          G,
+          C: Cb,
+        },
+        warnings: [],
+        activeError: null,
+      },
+    });
+    run();
+  };
   const clear = () => { setSeq(''); setResult(null); setErr(''); };
-  const gcLabel = result ? (result.gc < 40 ? 'AT-rich' : result.gc > 60 ? 'GC-rich' : 'Balanced') : '';
-  const doExport = () => { if (!result) return; exportCSV('gc_content.csv', ['Metric', 'Value'], [['GC%', result.gc.toFixed(2)], ['AT%', result.at.toFixed(2)], ['Length', result.len], ['A count', result.A], ['T count', result.T], ['G count', result.G], ['C count', result.C]]); };
-  return (<ScrollView contentContainerStyle={styles.tabContent}>
-    <Card><Pill label="GC CONTENT" /><Text style={styles.cardTitle}>GC Content Calculator</Text><Text style={styles.cardDesc}>Percentage of G & C bases — key indicator of DNA stability and Tm.</Text>
-      <SeqInput testID="gc-sequence-input" errorTestID="gc-error" value={seq} onChange={onChange} error={err} /><View style={styles.btnRow}><Btn testID="gc-analyze-button" title="Calculate" onPress={calc} /><ClearBtn testID="gc-clear-button" onPress={clear} /></View>
+  const isRNA = (result?.seqType ?? seqType) === 'RNA';
+  const gcLabel = result ? (result.gc < 40 ? (isRNA ? 'AU-rich' : 'AT-rich') : result.gc > 60 ? 'GC-rich' : 'Balanced') : '';
+  const doExport = () => {
+    if (!result) return;
+    const secondLabel = result.seqType === 'RNA' ? 'AU%' : 'AT%';
+    const secondBase = result.seqType === 'RNA' ? 'U count' : 'T count';
+    const secondCount = result.seqType === 'RNA' ? result.U : result.T;
+    exportCSV('gc_content.csv', ['Metric', 'Value'], [['Type', result.seqType], ['GC%', result.gc.toFixed(2)], [secondLabel, result.at.toFixed(2)], ['Length', result.len], ['A count', result.A], [secondBase, secondCount], ['G count', result.G], ['C count', result.C]]);
+  };
+  return (<ToolWithInsights testID="gc-insights-panel" insight={buildGCInsights(result)}>
+    <Card><Pill label="GC CONTENT" /><Text style={styles.cardTitle}>GC Content Calculator</Text><Text style={styles.cardDesc}>Percentage of G & C bases in {seqType} ({SEQUENCE_TYPE_META[seqType].allowedChars}) — key indicator of duplex stability and Tm.</Text>
+      <SequenceTypeSelector value={seqType} options={['DNA', 'RNA']} onChange={onSelectType} testIDPrefix="gc-seqtype" />
+      <SequenceFileUpload
+        testIDPrefix="gc-upload"
+        allowedTypes={['DNA', 'RNA']}
+        onApplyRecord={({ sequence, detectedType }) => {
+          const t = detectedType === 'RNA' ? 'RNA' : 'DNA';
+          setSeqType(t);
+          setSeq(sequence);
+          setResult(null);
+          setErr(sequence && !validateSequenceByType(sequence, t) ? (t === 'DNA' ? 'Only A, T, G, C characters allowed' : SEQUENCE_TYPE_META[t].invalidError) : '');
+        }}
+        onClear={clear}
+      />
+      <SeqInput testID="gc-sequence-input" errorTestID="gc-error" seqType={seqType} value={seq} onChange={onChange} error={err} /><View style={styles.btnRow}><Btn testID="gc-analyze-button" title="Calculate" onPress={calc} /><ClearBtn testID="gc-clear-button" onPress={clear} /></View>
     </Card>
     {result && (<Animated.View style={{ opacity: anim }}><Card testID="gc-result">
       <View style={styles.resultHeader}><Text style={styles.resultTitle}>Results</Text>
         <View style={[styles.badge, result.gc < 40 || result.gc > 60 ? { backgroundColor: '#ff6b6b22', borderColor: C.warn } : { backgroundColor: C.accentDim, borderColor: C.accent }]}>
           <Text style={[styles.badgeText, { color: result.gc < 40 || result.gc > 60 ? C.warn : C.accent }]}>{gcLabel}</Text></View></View>
-      <View style={styles.statsRow}><StatCard label="GC%" value={result.gc.toFixed(2) + '%'} color={C.accent} /><StatCard label="AT%" value={result.at.toFixed(2) + '%'} color={C.atBar} /><StatCard label="Length" value={String(result.len)} color={C.purple} /></View>
-      <Text style={styles.barLabel}>GC ← Distribution → AT</Text><GCBar gc={result.gc} />
+      <View style={styles.statsRow}><StatCard label="GC%" value={result.gc.toFixed(2) + '%'} color={C.accent} /><StatCard label={result.seqType === 'RNA' ? 'AU%' : 'AT%'} value={result.at.toFixed(2) + '%'} color={C.atBar} /><StatCard label="Length" value={String(result.len)} color={C.purple} /></View>
+      <Text style={styles.barLabel}>GC ← Distribution → {result.seqType === 'RNA' ? 'AU' : 'AT'}</Text><GCBar gc={result.gc} />
       <View style={styles.barLegend}><Text style={[styles.barLegendText, { color: C.accent }]}>{result.gc.toFixed(1)}%</Text><Text style={styles.barCutoff}>60% threshold</Text><Text style={[styles.barLegendText, { color: C.atBar }]}>{result.at.toFixed(1)}%</Text></View>
-      <SectionTitle t="Base Composition" /><View style={styles.baseRow}>{(['A', 'T', 'G', 'C'] as const).map(b => <BaseTag key={b} base={b} count={result[b]} total={result.len} />)}</View>
+      <SectionTitle t="Base Composition" /><View style={styles.baseRow}>{(['A', result.seqType === 'RNA' ? 'U' : 'T', 'G', 'C'] as const).map(b => <BaseTag key={b} base={b} count={result[b]} total={result.len} />)}</View>
       <View style={styles.tmCard}><Text style={styles.tmLabel}>Estimated Melting Temp (Tm)</Text>
-        <Text style={styles.tmValue}>{result.len < 14 ? `${(result.A + result.T) * 2 + (result.G + result.C) * 4} °C` : `${(64.9 + 41 * (result.G + result.C - 16.4) / result.len).toFixed(1)} °C`}</Text>
-        <Text style={styles.tmNote}>{result.len < 14 ? 'Wallace rule (<14 bp, approx.)' : 'Basic Tm formula (≥14 bp, ~50 mM Na⁺, approx.)'}</Text></View>
+        <Text style={styles.tmValue}>{result.len < 14 ? `${(result.A + (result.seqType === 'RNA' ? result.U : result.T)) * 2 + (result.G + result.C) * 4} °C` : `${(64.9 + 41 * (result.G + result.C - 16.4) / result.len).toFixed(1)} °C`}</Text>
+        <Text style={styles.tmNote}>{result.len < 14 ? (result.seqType === 'RNA' ? 'Wallace rule (<14 nt, approx.)' : 'Wallace rule (<14 bp, approx.)') : (result.seqType === 'RNA' ? 'Basic Tm formula (≥14 nt, ~50 mM Na⁺, approx.)' : 'Basic Tm formula (≥14 bp, ~50 mM Na⁺, approx.)')}</Text></View>
       <ExportBtn testID="gc-export-button" onPress={doExport} />
     </Card></Animated.View>)}
-  </ScrollView>);
+  </ToolWithInsights>);
 }
 
 function RCTab() {
-  const [seq, setSeq] = useState(''); const [err, setErr] = useState(''); const [result, setResult] = useState<{ orig: string; rev: string; comp: string; rc: string } | null>(null); const { anim, run } = useFade();
-  const onChange = (v: string) => { setSeq(v); setErr(v && !validate(v) ? 'Only A, T, G, C characters allowed' : ''); };
-  const calc = () => { const t = seq.trim(); if (!t) { setErr('Enter a sequence'); return; } if (!validate(t)) return; const s = cleanSeq(t); const comp = s.split('').map(b => COMP[b]).join(''); setResult({ orig: s, rev: s.split('').reverse().join(''), comp, rc: comp.split('').reverse().join('') }); run(); };
+  const { publishToolContext } = useBioAnalyzerContext();
+  const [seqType, setSeqType] = useState<'DNA' | 'RNA'>('DNA');
+  const [seq, setSeq] = useState(''); const [err, setErr] = useState(''); const [result, setResult] = useState<{ orig: string; rev: string; comp: string; rc: string; seqType: 'DNA' | 'RNA' } | null>(null); const { anim, run } = useFade();
+  const onSelectType = (next: SequenceType) => {
+    const t = next === 'RNA' ? 'RNA' : 'DNA';
+    setSeqType(t);
+    setResult(null);
+    setErr(getSequenceValidationError(seq, t));
+  };
+  const onChange = (v: string) => { setSeq(v); setErr(v && !validateSequenceByType(v, seqType) ? (seqType === 'DNA' ? 'Only A, T, G, C characters allowed' : SEQUENCE_TYPE_META[seqType].invalidError) : ''); };
+  const calc = () => {
+    const t = seq.trim();
+    if (!t) { setErr(seqType === 'DNA' ? 'Enter a sequence' : SEQUENCE_TYPE_META[seqType].emptyError); return; }
+    if (!validateSequenceByType(t, seqType)) { setErr(SEQUENCE_TYPE_META[seqType].invalidError); return; }
+    const s = cleanSequenceByType(t, seqType);
+    const compMap = seqType === 'RNA' ? RNA_COMP : COMP;
+    const comp = s.split('').map(b => compMap[b]).join('');
+    const rc = comp.split('').reverse().join('');
+    setResult({ orig: s, rev: s.split('').reverse().join(''), comp, rc, seqType });
+    publishToolContext('rc', {
+      status: 'ready',
+      data: {
+        kind: 'generic',
+        summary: {
+          headline: `${seqType} · ${s.length} ${seqType === 'RNA' ? 'nt' : 'bp'}${s === rc ? ' · Palindromic' : ''}`,
+          seqType,
+          length: s.length,
+          isPalindrome: s === rc,
+          origPreview: s.slice(0, 120),
+          compPreview: comp.slice(0, 120),
+          rcPreview: rc.slice(0, 120),
+        },
+        warnings: [],
+        activeError: null,
+      },
+    });
+    run();
+  };
   const clear = () => { setSeq(''); setResult(null); setErr(''); };
-  const doExport = () => { if (!result) return; exportText('reverse_complement.txt', `Original:\n${result.orig}\n\nComplement:\n${result.comp}\n\nReverse:\n${result.rev}\n\nReverse Complement:\n${result.rc}`); };
+  const doExport = () => { if (!result) return; exportText('reverse_complement.txt', `Type: ${result.seqType}\nOriginal:\n${result.orig}\n\nComplement:\n${result.comp}\n\nReverse:\n${result.rev}\n\nReverse Complement:\n${result.rc}`); };
   function MB({ label, value, color }: { label: string; value: string; color: string }) { return (<View style={styles.monoBox}><Text style={[styles.monoLabel, { color }]}>{label}</Text><ScrollView horizontal showsHorizontalScrollIndicator={false}><Text style={[styles.monoSeq, { color }]}>{value}</Text></ScrollView></View>); }
-  return (<ScrollView contentContainerStyle={styles.tabContent}><Card><Pill label="REVERSE COMPLEMENT" /><Text style={styles.cardTitle}>Reverse Complement</Text><Text style={styles.cardDesc}>Computes the reverse, complement, and reverse complement.</Text><SeqInput testID="rc-sequence-input" errorTestID="rc-error" value={seq} onChange={onChange} error={err} /><View style={styles.btnRow}><Btn testID="rc-compute-button" title="Compute" onPress={calc} /><ClearBtn testID="rc-clear-button" onPress={clear} /></View></Card>
-    {result && (<Animated.View style={{ opacity: anim }}><Card testID="rc-result"><Text style={styles.resultTitle}>Results</Text><View style={{ marginTop: 12, gap: 10 }}><MB label="5'→3' Original" value={result.orig} color={C.accent} /><MB label="Complement (3'→5')" value={result.comp} color={C.gold} /><MB label="Reverse (3'→5')" value={result.rev} color={C.purple} /><MB label="Reverse Complement" value={result.rc} color={C.green} /></View><View style={{ marginTop: 12 }}><ExportBtn testID="rc-export-button" onPress={doExport} label="Export TXT" /></View></Card></Animated.View>)}
-  </ScrollView>);
+  return (<ToolWithInsights testID="rc-insights-panel" insight={buildRCInsights(result)}><Card><Pill label="REVERSE COMPLEMENT" /><Text style={styles.cardTitle}>Reverse Complement</Text><Text style={styles.cardDesc}>Computes the reverse, complement ({seqType === 'RNA' ? 'A↔U, G↔C' : 'A↔T, G↔C'}), and reverse complement for {seqType} ({SEQUENCE_TYPE_META[seqType].allowedChars}).</Text>
+    <SequenceTypeSelector value={seqType} options={['DNA', 'RNA']} onChange={onSelectType} testIDPrefix="rc-seqtype" />
+    <SequenceFileUpload
+      testIDPrefix="rc-upload"
+      allowedTypes={['DNA', 'RNA']}
+      onApplyRecord={({ sequence, detectedType }) => {
+        const t = detectedType === 'RNA' ? 'RNA' : 'DNA';
+        setSeqType(t);
+        setSeq(sequence);
+        setResult(null);
+        setErr(sequence && !validateSequenceByType(sequence, t) ? (t === 'DNA' ? 'Only A, T, G, C characters allowed' : SEQUENCE_TYPE_META[t].invalidError) : '');
+      }}
+      onClear={clear}
+    />
+    <SeqInput testID="rc-sequence-input" errorTestID="rc-error" seqType={seqType} value={seq} onChange={onChange} error={err} /><View style={styles.btnRow}><Btn testID="rc-compute-button" title="Compute" onPress={calc} /><ClearBtn testID="rc-clear-button" onPress={clear} /></View></Card>
+    {result && (<Animated.View style={{ opacity: anim }}><Card testID="rc-result"><Text style={styles.resultTitle}>Results ({result.seqType})</Text><View style={{ marginTop: 12, gap: 10 }}><MB label="5'→3' Original" value={result.orig} color={C.accent} /><MB label="Complement (3'→5')" value={result.comp} color={C.gold} /><MB label="Reverse (3'→5')" value={result.rev} color={C.purple} /><MB label="Reverse Complement" value={result.rc} color={C.green} /></View><View style={{ marginTop: 12 }}><ExportBtn testID="rc-export-button" onPress={doExport} label="Export TXT" /></View></Card></Animated.View>)}
+  </ToolWithInsights>);
 }
 
 function TranslateTab() {
-  const [seq, setSeq] = useState(''); const [err, setErr] = useState(''); const [result, setResult] = useState<{ codons: { codon: string; aa: string }[]; aaCount: number; remainder: number } | null>(null); const { anim, run } = useFade();
-  const onChange = (v: string) => { setSeq(v); setErr(v && !validate(v) ? 'Only A, T, G, C characters allowed' : ''); };
-  const calc = () => { const t = seq.trim(); if (!t) { setErr('Enter a sequence'); return; } if (!validate(t)) return; const s = cleanSeq(t); if (s.length < 3) { setErr('Need at least 3 bases'); return; } const codons: { codon: string; aa: string }[] = []; let stopped = false; for (let i = 0; i + 2 < s.length; i += 3) { const codon = s.slice(i, i + 3); const aa = CODON_TABLE[codon] ?? '???'; codons.push({ codon, aa }); if (aa === 'Stop') { stopped = true; break; } } setResult({ codons, aaCount: codons.filter(c => c.aa !== 'Stop').length, remainder: stopped ? 0 : s.length % 3 }); run(); };
+  const { publishToolContext } = useBioAnalyzerContext();
+  const [seqType, setSeqType] = useState<'DNA' | 'RNA'>('DNA');
+  const [seq, setSeq] = useState(''); const [err, setErr] = useState(''); const [result, setResult] = useState<{ codons: { codon: string; aa: string }[]; aaCount: number; remainder: number; seqType: 'DNA' | 'RNA' } | null>(null); const { anim, run } = useFade();
+  const onSelectType = (next: SequenceType) => {
+    const t = next === 'RNA' ? 'RNA' : 'DNA';
+    setSeqType(t);
+    setResult(null);
+    setErr(getSequenceValidationError(seq, t));
+  };
+  const onChange = (v: string) => { setSeq(v); setErr(v && !validateSequenceByType(v, seqType) ? (seqType === 'DNA' ? 'Only A, T, G, C characters allowed' : SEQUENCE_TYPE_META[seqType].invalidError) : ''); };
+  const calc = () => {
+    const t = seq.trim();
+    if (!t) { setErr(seqType === 'DNA' ? 'Enter a sequence' : SEQUENCE_TYPE_META[seqType].emptyError); return; }
+    if (!validateSequenceByType(t, seqType)) { setErr(SEQUENCE_TYPE_META[seqType].invalidError); return; }
+    const s = cleanSequenceByType(t, seqType);
+    if (s.length < 3) { setErr('Need at least 3 bases'); return; }
+    const codons: { codon: string; aa: string }[] = []; let stopped = false;
+    for (let i = 0; i + 2 < s.length; i += 3) {
+      const codon = s.slice(i, i + 3);
+      const lookup = seqType === 'RNA' ? rnaCodonToDna(codon) : codon;
+      const aa = CODON_TABLE[lookup] ?? '???';
+      codons.push({ codon, aa });
+      if (aa === 'Stop') { stopped = true; break; }
+    }
+    const aaCount = codons.filter(c => c.aa !== 'Stop').length;
+    const remainder = stopped ? 0 : s.length % 3;
+    setResult({ codons, aaCount, remainder, seqType });
+    publishToolContext('trans', {
+      status: 'ready',
+      data: {
+        kind: 'generic',
+        summary: {
+          headline: `${seqType} · ${aaCount} aa${stopped ? ' (Stop)' : ''}`,
+          seqType,
+          aaCount,
+          codonCount: codons.length,
+          hasStopCodon: stopped,
+          remainderBases: remainder,
+          proteinPreview: codons.filter(c => c.aa !== 'Stop').slice(0, 24).map(c => c.aa).join('-'),
+        },
+        warnings: [],
+        activeError: null,
+      },
+    });
+    run();
+  };
   const clear = () => { setSeq(''); setResult(null); setErr(''); };
   const doExport = () => { if (!result) return; exportCSV('translation.csv', ['Position', 'Codon', 'Amino Acid'], result.codons.map((c, i) => [i + 1, c.codon, c.aa])); };
-  return (<ScrollView contentContainerStyle={styles.tabContent}><Card><Pill label="PROTEIN TRANSLATION" /><Text style={styles.cardTitle}>DNA → Protein</Text><Text style={styles.cardDesc}>Translates coding DNA (frame +1) into amino acids using the standard genetic code.</Text><SeqInput testID="translate-sequence-input" errorTestID="translate-error" value={seq} onChange={onChange} error={err} /><View style={styles.btnRow}><Btn testID="translate-run-button" title="Translate" onPress={calc} /><ClearBtn testID="translate-clear-button" onPress={clear} /></View></Card>
-    {result && (<Animated.View style={{ opacity: anim }}><Card testID="translate-result"><View style={styles.resultHeader}><Text style={styles.resultTitle}>Codon Map</Text><View style={[styles.badge, { backgroundColor: C.accentDim, borderColor: C.accent }]}><Text style={[styles.badgeText, { color: C.accent }]}>{result.aaCount} aa</Text></View></View><View style={styles.codonGrid}>{result.codons.map((c, i) => (<View key={i} style={[styles.codonCell, { borderColor: (AA_COLOR[c.aa] ?? '#fff') + '55', backgroundColor: (AA_COLOR[c.aa] ?? '#fff') + '18' }]}><Text style={styles.codonText}>{c.codon}</Text><Text style={[styles.codonAA, { color: AA_COLOR[c.aa] ?? '#fff' }]}>{c.aa}</Text></View>))}</View>{result.remainder > 0 && <Text style={[styles.tmNote, { marginTop: 10 }]}>Frame +1 · {result.remainder} trailing base{result.remainder > 1 ? 's' : ''} ignored (incomplete codon)</Text>}<View style={{ marginTop: 12 }}><ExportBtn testID="translate-export-button" onPress={doExport} /></View></Card></Animated.View>)}
-  </ScrollView>);
+  return (<ToolWithInsights testID="translate-insights-panel" insight={buildTranslationInsights(result)}><Card><Pill label="PROTEIN TRANSLATION" /><Text style={styles.cardTitle}>{seqType} → Protein</Text><Text style={styles.cardDesc}>Translates coding {seqType} ({SEQUENCE_TYPE_META[seqType].allowedChars}, frame +1) into amino acids using the standard genetic code.</Text>
+    <SequenceTypeSelector value={seqType} options={['DNA', 'RNA']} onChange={onSelectType} testIDPrefix="translate-seqtype" />
+    <SequenceFileUpload
+      testIDPrefix="translate-upload"
+      allowedTypes={['DNA', 'RNA']}
+      onApplyRecord={({ sequence, detectedType }) => {
+        const t = detectedType === 'RNA' ? 'RNA' : 'DNA';
+        setSeqType(t);
+        setSeq(sequence);
+        setResult(null);
+        setErr(sequence && !validateSequenceByType(sequence, t) ? (t === 'DNA' ? 'Only A, T, G, C characters allowed' : SEQUENCE_TYPE_META[t].invalidError) : '');
+      }}
+      onClear={clear}
+    />
+    <SeqInput testID="translate-sequence-input" errorTestID="translate-error" seqType={seqType} value={seq} onChange={onChange} error={err} /><View style={styles.btnRow}><Btn testID="translate-run-button" title="Translate" onPress={calc} /><ClearBtn testID="translate-clear-button" onPress={clear} /></View></Card>
+    {result && (<Animated.View style={{ opacity: anim }}><Card testID="translate-result"><View style={styles.resultHeader}><Text style={styles.resultTitle}>Codon Map ({result.seqType})</Text><View style={[styles.badge, { backgroundColor: C.accentDim, borderColor: C.accent }]}><Text style={[styles.badgeText, { color: C.accent }]}>{result.aaCount} aa</Text></View></View><View style={styles.codonGrid}>{result.codons.map((c, i) => (<View key={i} style={[styles.codonCell, { borderColor: (AA_COLOR[c.aa] ?? '#fff') + '55', backgroundColor: (AA_COLOR[c.aa] ?? '#fff') + '18' }]}><Text style={styles.codonText}>{c.codon}</Text><Text style={[styles.codonAA, { color: AA_COLOR[c.aa] ?? '#fff' }]}>{c.aa}</Text></View>))}</View>{result.remainder > 0 && <Text style={[styles.tmNote, { marginTop: 10 }]}>Frame +1 · {result.remainder} trailing base{result.remainder > 1 ? 's' : ''} ignored (incomplete codon)</Text>}<View style={{ marginTop: 12 }}><ExportBtn testID="translate-export-button" onPress={doExport} /></View></Card></Animated.View>)}
+  </ToolWithInsights>);
 }
 
 function alignSeqs(s1: string, s2: string) {
@@ -646,27 +1059,141 @@ function alignSeqs(s1: string, s2: string) {
 }
 
 function AlignTab() {
+  const { publishToolContext } = useBioAnalyzerContext();
+  const [seqType, setSeqType] = useState<SequenceType>('DNA');
   const [s1, setS1] = useState(''); const [s2, setS2] = useState(''); const [err, setErr] = useState(''); const [result, setResult] = useState<ReturnType<typeof alignSeqs> | null>(null); const { anim, run } = useFade();
-  const calc = () => { const t1 = s1.trim(), t2 = s2.trim(); if (!t1 || !t2) { setErr('Enter both sequences'); return; } if (!validate(t1) || !validate(t2)) { setErr('Only A, T, G, C'); return; } const c1 = cleanSeq(t1), c2 = cleanSeq(t2); if (c1.length > 200 || c2.length > 200) { setErr('Max 200 bp each'); return; } setErr(''); setResult(alignSeqs(c1, c2)); run(); };
+  const onSelectType = (next: SequenceType) => {
+    setSeqType(next);
+    setResult(null);
+    setErr(getSequenceValidationError(s1, next) || getSequenceValidationError(s2, next));
+  };
+  const calc = () => {
+    const t1 = s1.trim(), t2 = s2.trim();
+    if (!t1 || !t2) { setErr('Enter both sequences'); return; }
+    if (!validateSequenceByType(t1, seqType) || !validateSequenceByType(t2, seqType)) {
+      setErr(SEQUENCE_TYPE_META[seqType].invalidError);
+      return;
+    }
+    const c1 = cleanSequenceByType(t1, seqType), c2 = cleanSequenceByType(t2, seqType);
+    if (c1.length > 200 || c2.length > 200) { setErr(seqType === 'DNA' ? 'Max 200 bp each' : `Max 200 ${SEQUENCE_TYPE_META[seqType].unit} each`); return; }
+    setErr('');
+    const aln = alignSeqs(c1, c2);
+    setResult(aln);
+    const gaps = (aln.a1.match(/-/g) || []).length + (aln.a2.match(/-/g) || []).length;
+    publishToolContext('align', {
+      status: 'ready',
+      data: {
+        kind: 'generic',
+        summary: {
+          headline: `${seqType} · ${aln.identity}% identity (score ${aln.score})`,
+          seqType,
+          seq1Length: c1.length,
+          seq2Length: c2.length,
+          alignedLength: aln.a1.length,
+          identityPct: Number(aln.identity),
+          matches: aln.matches,
+          gaps,
+          score: aln.score,
+          a1Preview: aln.a1.slice(0, 120),
+          a2Preview: aln.a2.slice(0, 120),
+        },
+        warnings: [],
+        activeError: null,
+      },
+    });
+    run();
+  };
   const clear = () => { setS1(''); setS2(''); setResult(null); setErr(''); };
-  const doExport = () => { if (!result) return; exportText('alignment.txt', `Global Alignment (Needleman-Wunsch)\nIdentity: ${result.identity}%  Matches: ${result.matches}  Score: ${result.score}\n\nSeq1  ${result.a1}\n      ${result.mid}\nSeq2  ${result.a2}`); };
-  return (<ScrollView contentContainerStyle={styles.tabContent}><Card><Pill label="SEQUENCE ALIGNMENT" /><Text style={styles.cardTitle}>Global Alignment</Text><Text style={styles.cardDesc}>Needleman–Wunsch. Match +1 · Mismatch −1 · Gap −2. Max 200 bp.</Text><SeqInput testID="align-seq1-input" value={s1} onChange={v => { setS1(v); setErr(''); }} error={''} label="Sequence 1" /><View style={{ height: 10 }} /><SeqInput testID="align-seq2-input" value={s2} onChange={v => { setS2(v); setErr(''); }} error={''} label="Sequence 2" />{err ? <Text testID="align-error" style={styles.errorText}>{err}</Text> : null}<View style={styles.btnRow}><Btn testID="align-run-button" title="Align" onPress={calc} /><ClearBtn testID="align-clear-button" onPress={clear} /></View></Card>
+  const doExport = () => { if (!result) return; exportText('alignment.txt', `Global Alignment (Needleman-Wunsch · ${seqType})\nIdentity: ${result.identity}%  Matches: ${result.matches}  Score: ${result.score}\n\nSeq1  ${result.a1}\n      ${result.mid}\nSeq2  ${result.a2}`); };
+  return (<ToolWithInsights testID="align-insights-panel" insight={buildAlignInsights(result)}><Card><Pill label="SEQUENCE ALIGNMENT" /><Text style={styles.cardTitle}>Global Alignment</Text><Text style={styles.cardDesc}>Needleman–Wunsch ({seqType}: {SEQUENCE_TYPE_META[seqType].allowedChars}). Match +1 · Mismatch −1 · Gap −2. Max 200 {SEQUENCE_TYPE_META[seqType].unit}.</Text>
+    <SequenceTypeSelector value={seqType} options={['DNA', 'RNA', 'Protein']} onChange={onSelectType} testIDPrefix="align-seqtype" />
+    <SequenceFileUpload
+      testIDPrefix="align-seq1-upload"
+      label="Upload Sequence 1 File"
+      allowedTypes={['DNA', 'RNA', 'Protein']}
+      onApplyRecord={({ sequence, detectedType }) => {
+        setSeqType(detectedType);
+        setS1(sequence);
+        setResult(null);
+        setErr(getSequenceValidationError(sequence, detectedType) || getSequenceValidationError(s2, detectedType));
+      }}
+      onClear={() => { setS1(''); setResult(null); setErr(''); }}
+    />
+    <SeqInput testID="align-seq1-input" seqType={seqType} value={s1} onChange={v => { setS1(v); setErr(''); }} error={''} label={`${seqType} Sequence 1`} /><View style={{ height: 10 }} />
+    <SequenceFileUpload
+      testIDPrefix="align-seq2-upload"
+      label="Upload Sequence 2 File"
+      allowedTypes={['DNA', 'RNA', 'Protein']}
+      onApplyRecord={({ sequence, detectedType }) => {
+        setSeqType(detectedType);
+        setS2(sequence);
+        setResult(null);
+        setErr(getSequenceValidationError(s1, detectedType) || getSequenceValidationError(sequence, detectedType));
+      }}
+      onClear={() => { setS2(''); setResult(null); setErr(''); }}
+    />
+    <SeqInput testID="align-seq2-input" seqType={seqType} value={s2} onChange={v => { setS2(v); setErr(''); }} error={''} label={`${seqType} Sequence 2`} />{err ? <Text testID="align-error" style={styles.errorText}>{err}</Text> : null}<View style={styles.btnRow}><Btn testID="align-run-button" title="Align" onPress={calc} /><ClearBtn testID="align-clear-button" onPress={clear} /></View></Card>
     {result && (<Animated.View style={{ opacity: anim }}><Card testID="align-result"><Text style={styles.resultTitle}>Alignment Results</Text><View style={styles.statsRow}><StatCard label="Identity" value={result.identity + '%'} color={C.accent} /><StatCard label="Matches" value={String(result.matches)} color={C.green} /><StatCard label="Score" value={String(result.score)} color={C.purple} /></View><View style={styles.alignBox}><ScrollView horizontal showsHorizontalScrollIndicator><View><Text style={[styles.alignSeq, { color: C.accent }]}>Seq1  {result.a1}</Text><Text style={styles.alignMid}>      {result.mid}</Text><Text style={[styles.alignSeq, { color: C.gold }]}>Seq2  {result.a2}</Text></View></ScrollView></View><View style={styles.legendRow}><Text style={styles.legendItem}><Text style={{ color: C.green }}>|</Text> match</Text><Text style={styles.legendItem}><Text style={{ color: C.warn }}>.</Text> mismatch</Text><Text style={styles.legendItem}><Text style={{ color: C.muted }}>─</Text> gap</Text></View><View style={{ marginTop: 12 }}><ExportBtn testID="align-export-button" onPress={doExport} label="Export TXT" /></View></Card></Animated.View>)}
-  </ScrollView>);
+  </ToolWithInsights>);
 }
 
 function RETab() {
+  const { publishToolContext } = useBioAnalyzerContext();
+  const [seqType] = useState<SequenceType>('DNA');
   const [seq, setSeq] = useState(''); const [err, setErr] = useState(''); const [results, setResults] = useState<{ name: string; site: string; cut: string; positions: number[]; cutPositions: number[] }[] | null>(null); const { anim, run } = useFade();
   const onChange = (v: string) => { setSeq(v); setErr(v && !validate(v) ? 'Only A, T, G, C' : ''); };
-  const calc = () => { const t = seq.trim(); if (!t) { setErr('Enter a sequence'); return; } if (!validate(t)) return; const s = cleanSeq(t); const found = ENZYMES.map(e => { const positions: number[] = []; const cutPositions: number[] = []; const cutOffset = e.cut.indexOf('↓'); let idx = s.indexOf(e.site); while (idx !== -1) { positions.push(idx + 1); cutPositions.push(idx + cutOffset); idx = s.indexOf(e.site, idx + 1); } return { ...e, positions, cutPositions }; }).filter(e => e.positions.length > 0); setResults(found); run(); };
+  const calc = () => {
+    const t = seq.trim(); if (!t) { setErr('Enter a sequence'); return; } if (!validate(t)) return; const s = cleanSeq(t);
+    const found = ENZYMES.map(e => { const positions: number[] = []; const cutPositions: number[] = []; const cutOffset = e.cut.indexOf('↓'); let idx = s.indexOf(e.site); while (idx !== -1) { positions.push(idx + 1); cutPositions.push(idx + cutOffset); idx = s.indexOf(e.site, idx + 1); } return { ...e, positions, cutPositions }; }).filter(e => e.positions.length > 0);
+    setResults(found);
+    const totalCuts = found.reduce((sum, r) => sum + r.cutPositions.length, 0);
+    const allCuts = Array.from(new Set(found.flatMap(r => r.cutPositions))).sort((a, b) => a - b);
+    const fragments: number[] = [];
+    if (s.length > 0 && allCuts.length > 0) {
+      let prev = 0;
+      for (const c of allCuts) {
+        if (c > prev && c <= s.length) { fragments.push(c - prev); prev = c; }
+      }
+      if (prev < s.length) fragments.push(s.length - prev);
+    }
+    publishToolContext('re', {
+      status: 'ready',
+      data: {
+        kind: 'generic',
+        summary: {
+          headline: `${found.length} enzyme${found.length === 1 ? '' : 's'} · ${totalCuts} cut${totalCuts === 1 ? '' : 's'}`,
+          seqLength: s.length,
+          hitEnzymeCount: found.length,
+          totalCuts,
+          enzymes: found.slice(0, 8).map(r => `${r.name} (${r.site}) @ ${r.positions.slice(0, 3).join(',')}`),
+          linearFragmentsBp: fragments.length > 0 ? fragments.slice(0, 10).map(String) : ['none'],
+        },
+        warnings: [],
+        activeError: null,
+      },
+    });
+    run();
+  };
   const clear = () => { setSeq(''); setResults(null); setErr(''); };
   const doExport = () => { if (!results) return; exportCSV('restriction_sites.csv', ['Enzyme', 'Recognition Site', 'Cut Notation', 'Site Positions (1-based)', 'Cut Positions (5\' after base)', 'Count'], results.map(r => [r.name, r.site, r.cut, r.positions.join(';'), r.cutPositions.join(';'), r.positions.length])); };
-  return (<ScrollView contentContainerStyle={styles.tabContent}><Card><Pill label="RESTRICTION ENZYMES" /><Text style={styles.cardTitle}>Cut Site Finder</Text><Text style={styles.cardDesc}>Scans for 15 common restriction enzyme recognition sites and 5' top-strand cleavage positions.</Text><SeqInput testID="re-sequence-input" errorTestID="re-error" value={seq} onChange={onChange} error={err} /><View style={styles.btnRow}><Btn testID="re-find-button" title="Find Sites" onPress={calc} /><ClearBtn testID="re-clear-button" onPress={clear} /></View></Card>
+  return (<ToolWithInsights testID="re-insights-panel" insight={buildRestrictionInsights(results, cleanSeq(seq).length)}><Card><Pill label="RESTRICTION ENZYMES" /><Text style={styles.cardTitle}>Cut Site Finder</Text><Text style={styles.cardDesc}>Scans double-stranded DNA (A, T, G, C) for 15 common restriction enzyme recognition sites and 5' top-strand cleavage positions.</Text>
+    <SequenceTypeSelector value={seqType} options={['DNA']} onChange={() => {}} testIDPrefix="re-seqtype" note="DNA only (dsDNA cleavage)" />
+    <SequenceFileUpload
+      testIDPrefix="re-upload"
+      allowedTypes={['DNA']}
+      onApplyRecord={({ sequence }) => {
+        setSeq(sequence);
+        setResults(null);
+        setErr(sequence && !validate(sequence) ? 'Only A, T, G, C' : '');
+      }}
+      onClear={clear}
+    />
+    <SeqInput testID="re-sequence-input" errorTestID="re-error" seqType={seqType} value={seq} onChange={onChange} error={err} /><View style={styles.btnRow}><Btn testID="re-find-button" title="Find Sites" onPress={calc} /><ClearBtn testID="re-clear-button" onPress={clear} /></View></Card>
     {results !== null && (<Animated.View style={{ opacity: anim }}><Card testID="re-result"><View style={styles.resultHeader}><Text style={styles.resultTitle}>Cut Sites</Text><View style={[styles.badge, { backgroundColor: C.accentDim, borderColor: C.accent }]}><Text style={[styles.badgeText, { color: C.accent }]}>{results.length} hit{results.length !== 1 ? 's' : ''}</Text></View></View>
       {results.length === 0 ? <Text style={styles.cardDesc}>No recognition sites found.</Text> : results.map((r, i) => (<View key={i} style={[styles.enzymeRow, i === results.length - 1 && { borderBottomWidth: 0 }]}><View><Text style={styles.enzymeName}>{r.name}</Text><Text style={styles.enzymeSite}>{r.cut}</Text></View><View style={{ alignItems: 'flex-end' }}><Text style={styles.enzymeCount}>{r.positions.length}×</Text><Text style={styles.enzymePos}>site: {r.positions.slice(0, 4).join(', ')}{r.positions.length > 4 ? '…' : ''} · cut: {r.cutPositions.slice(0, 4).join(', ')}{r.cutPositions.length > 4 ? '…' : ''}</Text></View></View>))}
       {results.length > 0 && <View style={{ marginTop: 12 }}><ExportBtn testID="re-export-button" onPress={doExport} /></View>}
     </Card></Animated.View>)}
-  </ScrollView>);
+  </ToolWithInsights>);
 }
 
 interface ORFResult {
@@ -748,6 +1275,7 @@ function findSixFrameORFs(seq: string): { orfs: ORFResult[] } | { error: string 
 }
 
 function ORFTab() {
+  const { publishToolContext } = useBioAnalyzerContext();
   const [seq, setSeq] = useState(''); const [err, setErr] = useState(''); const [orfs, setOrfs] = useState<ORFResult[] | null>(null); const { anim, run } = useFade();
   const onChange = (v: string) => { setSeq(v); setErr(v && !validate(v) ? 'Only A, T, G, C' : ''); };
   const findORFs = () => {
@@ -755,6 +1283,23 @@ function ORFTab() {
     if ('error' in res) { setErr(res.error); return; }
     setErr('');
     setOrfs(res.orfs);
+    const longest = res.orfs.length > 0 ? [...res.orfs].sort((a, b) => b.len - a.len)[0] : null;
+    publishToolContext('orf', {
+      status: 'ready',
+      data: {
+        kind: 'generic',
+        summary: {
+          headline: `${res.orfs.length} ORF${res.orfs.length === 1 ? '' : 's'}${longest ? ` · longest ${longest.len} bp (${longest.frame})` : ''}`,
+          orfCount: res.orfs.length,
+          longestBp: longest?.len ?? null,
+          longestAa: longest?.aaLen ?? null,
+          longestFrame: longest?.frame ?? null,
+          topOrfs: [...res.orfs].sort((a, b) => b.len - a.len).slice(0, 4).map(o => `${o.frame} ${o.start}-${o.end} (${o.len}bp/${o.aaLen}aa)`),
+        },
+        warnings: [],
+        activeError: null,
+      },
+    });
     run();
   };
   const clear = () => { setSeq(''); setOrfs(null); setErr(''); };
@@ -768,7 +1313,19 @@ function ORFTab() {
   };
   const frameColor = (f: ORFResult['frame']) =>
     f === '+1' ? C.accent : f === '+2' ? C.purple : f === '+3' ? C.gold : f === '-1' ? C.accent2 : f === '-2' ? C.warn : C.green;
-  return (<ScrollView contentContainerStyle={styles.tabContent}><Card><Pill label="ORF FINDER · 6-FRAME" /><Text style={styles.cardTitle}>Open Reading Frame Finder</Text><Text style={styles.cardDesc}>Finds complete canonical ATG→Stop ORFs across all 6 reading frames (+1..+3, −1..−3) using the standard genetic code, including nested starts. Incomplete ORFs without a stop codon are not included.</Text><SeqInput testID="orf-sequence-input" errorTestID="orf-error" value={seq} onChange={onChange} error={err} /><View style={styles.btnRow}><Btn testID="orf-find-button" title="Find ORFs" onPress={findORFs} /><ClearBtn testID="orf-clear-button" onPress={clear} /></View></Card>
+  return (<ToolWithInsights testID="orf-insights-panel" insight={buildORFInsights(orfs)}><Card><Pill label="ORF FINDER · 6-FRAME" /><Text style={styles.cardTitle}>Open Reading Frame Finder</Text><Text style={styles.cardDesc}>Finds complete canonical ATG→Stop ORFs across all 6 reading frames (+1..+3, −1..−3) on DNA (A, T, G, C) using the standard genetic code, including nested starts. Incomplete ORFs without a stop codon are not included.</Text>
+    <SequenceTypeSelector value="DNA" options={['DNA']} onChange={() => {}} testIDPrefix="orf-seqtype" note="DNA only (6-frame dsDNA)" />
+    <SequenceFileUpload
+      testIDPrefix="orf-upload"
+      allowedTypes={['DNA']}
+      onApplyRecord={({ sequence }) => {
+        setSeq(sequence);
+        setOrfs(null);
+        setErr(getSequenceValidationError(sequence, 'DNA'));
+      }}
+      onClear={clear}
+    />
+    <SeqInput testID="orf-sequence-input" errorTestID="orf-error" seqType="DNA" value={seq} onChange={onChange} error={err} /><View style={styles.btnRow}><Btn testID="orf-find-button" title="Find ORFs" onPress={findORFs} /><ClearBtn testID="orf-clear-button" onPress={clear} /></View></Card>
     {orfs !== null && (<Animated.View style={{ opacity: anim }}><Card testID="orf-result"><View style={styles.resultHeader}><Text style={styles.resultTitle}>ORFs Found</Text><View style={[styles.badge, { backgroundColor: C.accentDim, borderColor: C.accent }]}><Text style={[styles.badgeText, { color: C.accent }]}>{orfs.length} ORF{orfs.length !== 1 ? 's' : ''}</Text></View></View>
       {orfs.length === 0 ? <Text style={styles.cardDesc}>No complete ATG→Stop ORFs found across the 6 reading frames.</Text> : orfs.map((o, i) => {
         const col = frameColor(o.frame);
@@ -786,7 +1343,7 @@ function ORFTab() {
       })}
       {orfs.length > 0 && <View style={{ marginTop: 12 }}><ExportBtn testID="orf-export-button" onPress={doExport} /></View>}
     </Card></Animated.View>)}
-  </ScrollView>);
+  </ToolWithInsights>);
 }
 
 interface PrimerCandidate {
@@ -1115,6 +1672,7 @@ function designPrimers(seq: string):
 }
 
 function PrimerTab() {
+  const { publishToolContext } = useBioAnalyzerContext();
   const [seq, setSeq] = useState(''); const [err, setErr] = useState(''); const [result, setResult] = useState<Exclude<ReturnType<typeof designPrimers>, { error: string }> | null>(null); const { anim, run } = useFade();
   const onChange = (v: string) => { setSeq(v); setErr(v && !validate(v) ? 'Only A, T, G, C' : ''); };
   const design = () => {
@@ -1122,6 +1680,31 @@ function PrimerTab() {
     if ('error' in res) { setErr(res.error); setResult(null); return; }
     setErr('');
     setResult(res);
+    const bp = res.bestPair;
+    publishToolContext('primer', {
+      status: 'ready',
+      data: {
+        kind: 'generic',
+        summary: {
+          headline: bp ? `${bp.ampliconLen} bp amplicon · ΔTm ${bp.deltaTm.toFixed(1)}°C` : 'No suitable primer pair',
+          hasBestPair: Boolean(bp),
+          evaluatedFwd: res.evaluatedFwd,
+          evaluatedRev: res.evaluatedRev,
+          ampliconLen: bp?.ampliconLen ?? null,
+          deltaTm: bp ? Number(bp.deltaTm.toFixed(2)) : null,
+          pairScore: bp?.pairScore ?? null,
+          fwdTm: bp ? Number(bp.fwd.tm.toFixed(1)) : null,
+          revTm: bp ? Number(bp.rev.tm.toFixed(1)) : null,
+          fwdGc: bp ? Number(bp.fwd.gc.toFixed(1)) : null,
+          revGc: bp ? Number(bp.rev.gc.toFixed(1)) : null,
+          fwdSeq: bp?.fwd.seq ?? null,
+          revSeq: bp?.rev.seq ?? null,
+          potentialHeterodimer: bp?.potentialHeterodimer ?? null,
+        },
+        warnings: bp?.warnings ?? res.rejectedSummary.slice(0, 4),
+        activeError: null,
+      },
+    });
     run();
   };
   const clear = () => { setSeq(''); setResult(null); setErr(''); };
@@ -1171,14 +1754,25 @@ function PrimerTab() {
     );
   }
   return (
-    <ScrollView contentContainerStyle={styles.tabContent}>
+    <ToolWithInsights testID="primer-insights-panel" insight={buildPrimerInsights(result)}>
       <Card>
         <Pill label="PRIMER DESIGN · CANDIDATE SEARCH" />
         <Text style={styles.cardTitle}>Primer Designer</Text>
         <Text style={styles.cardDesc}>
-          Sliding-window candidate search (18–25 bp, preferred 40–60% GC, 55–65°C Tm, ΔTm ≤ 2°C). Uses Basic Tm (~50 mM Na⁺; no salt/Mg²⁺, primer concentration, or nearest-neighbor ΔG modeling) and heuristic reverse-complement warnings (not thermodynamic folding or specificity checks).
+          Sliding-window DNA primer search (18–25 bp, preferred 40–60% GC, 55–65°C Tm, ΔTm ≤ 2°C). Uses Basic Tm (~50 mM Na⁺; no salt/Mg²⁺, primer concentration, or nearest-neighbor ΔG modeling) and heuristic reverse-complement warnings (not thermodynamic folding or specificity checks).
         </Text>
-        <SeqInput testID="primer-sequence-input" errorTestID="primer-error" value={seq} onChange={onChange} error={err} />
+        <SequenceTypeSelector value="DNA" options={['DNA']} onChange={() => {}} testIDPrefix="primer-seqtype" note="DNA template only" />
+        <SequenceFileUpload
+          testIDPrefix="primer-upload"
+          allowedTypes={['DNA']}
+          onApplyRecord={({ sequence }) => {
+            setSeq(sequence);
+            setResult(null);
+            setErr(getSequenceValidationError(sequence, 'DNA'));
+          }}
+          onClear={clear}
+        />
+        <SeqInput testID="primer-sequence-input" errorTestID="primer-error" seqType="DNA" value={seq} onChange={onChange} error={err} />
         <View style={styles.btnRow}><Btn testID="primer-design-button" title="Design Primers" onPress={design} /><ClearBtn testID="primer-clear-button" onPress={clear} /></View>
       </Card>
       {result && (
@@ -1241,64 +1835,207 @@ function PrimerTab() {
           )}
         </Animated.View>
       )}
-    </ScrollView>
+    </ToolWithInsights>
   );
 }
 
-function analyzeCodonUsage(seq: string) {
+function analyzeCodonUsage(seq: string, seqType: 'DNA' | 'RNA' = 'DNA') {
   const t = seq.trim();
   if (!t) return { error: 'Enter a sequence' };
-  if (!validate(t)) return { error: 'Only A, T, G, C' };
-  const s = cleanSeq(t);
+  const valid = seqType === 'DNA' ? validate(t) : /^[AUGCaugc\s]*$/.test(t);
+  if (!valid) return { error: seqType === 'DNA' ? 'Only A, T, G, C' : 'Only A, U, G, C' };
+  const s = seqType === 'DNA' ? cleanSeq(t) : t.toUpperCase().replace(/[^AUGC]/g, '');
   if (s.length < 3) return { error: 'Need at least 3 bases' };
   const counts: Record<string, number> = {};
   let total = 0;
   for (let i = 0; i + 2 < s.length; i += 3) { const c = s.slice(i, i + 3); counts[c] = (counts[c] || 0) + 1; total++; }
-  const table = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([codon, count]) => ({ codon, aa: CODON_TABLE[codon] ?? '???', count, pct: ((count / total) * 100).toFixed(1) }));
-  return { table, total, remainder: s.length % 3 };
+  const table = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([codon, count]) => ({ codon, aa: CODON_TABLE[seqType === 'RNA' ? codon.replace(/U/g, 'T') : codon] ?? '???', count, pct: ((count / total) * 100).toFixed(1) }));
+  return { table, total, remainder: s.length % 3, seqType };
 }
 
 function CodonTab() {
+  const { publishToolContext } = useBioAnalyzerContext();
+  const [seqType, setSeqType] = useState<'DNA' | 'RNA'>('DNA');
   const [seq, setSeq] = useState(''); const [err, setErr] = useState(''); const [result, setResult] = useState<any>(null); const { anim, run } = useFade();
-  const onChange = (v: string) => { setSeq(v); setErr(v && !validate(v) ? 'Only A, T, G, C' : ''); };
-  const calc = () => { const res = analyzeCodonUsage(seq); if ('error' in res) { setErr(res.error); return; } setErr(''); setResult(res); run(); };
+  const onSelectType = (next: SequenceType) => {
+    const t = next === 'RNA' ? 'RNA' : 'DNA';
+    setSeqType(t);
+    setResult(null);
+    setErr(getSequenceValidationError(seq, t));
+  };
+  const onChange = (v: string) => { setSeq(v); setErr(getSequenceValidationError(v, seqType)); };
+  const calc = () => {
+    const res = analyzeCodonUsage(seq, seqType);
+    if ('error' in res) { setErr(res.error); return; }
+    setErr('');
+    setResult(res);
+    const top = res.table[0];
+    publishToolContext('codon', {
+      status: 'ready',
+      data: {
+        kind: 'generic',
+        summary: {
+          headline: `${seqType} · ${res.total} codons${top ? ` · top ${top.codon} (${top.aa})` : ''}`,
+          seqType,
+          totalCodons: res.total,
+          distinctCodons: res.table.length,
+          topCodon: top?.codon ?? null,
+          topAA: top?.aa ?? null,
+          topPct: top?.pct ?? null,
+          remainderBases: res.remainder,
+          topCodons: res.table.slice(0, 5).map((r: any) => `${r.codon}(${r.aa}):${r.count}/${r.pct}%`),
+        },
+        warnings: [],
+        activeError: null,
+      },
+    });
+    run();
+  };
   const clear = () => { setSeq(''); setResult(null); setErr(''); };
   const doExport = () => { if (!result) return; exportCSV('codon_usage.csv', ['Codon', 'Amino Acid', 'Count', 'Frequency (%)'], result.table.map((r: any) => [r.codon, r.aa, r.count, r.pct])); };
-  return (<ScrollView contentContainerStyle={styles.tabContent}><Card><Pill label="CODON USAGE" /><Text style={styles.cardTitle}>Codon Usage Table</Text><Text style={styles.cardDesc}>Codon frequency breakdown of the submitted sequence (frame +1, complete codons only; not species reference usage).</Text><SeqInput testID="codon-sequence-input" errorTestID="codon-error" value={seq} onChange={onChange} error={err} /><View style={styles.btnRow}><Btn testID="codon-analyze-button" title="Analyze" onPress={calc} /><ClearBtn testID="codon-clear-button" onPress={clear} /></View></Card>
-    {result && (<Animated.View style={{ opacity: anim }}><Card testID="codon-result"><View style={styles.resultHeader}><Text style={styles.resultTitle}>Codon Table</Text><View style={[styles.badge, { backgroundColor: C.accentDim, borderColor: C.accent }]}><Text style={[styles.badgeText, { color: C.accent }]}>{result.total} codons</Text></View></View>
+  return (<ToolWithInsights testID="codon-insights-panel" insight={buildCodonInsights(result)}><Card><Pill label="CODON USAGE" /><Text style={styles.cardTitle}>Codon Usage Table</Text><Text style={styles.cardDesc}>Codon frequency breakdown of the submitted {seqType} sequence ({SEQUENCE_TYPE_META[seqType].allowedChars}, frame +1, complete codons only; not species reference usage).</Text>
+    <SequenceTypeSelector value={seqType} options={['DNA', 'RNA']} onChange={onSelectType} testIDPrefix="codon-seqtype" />
+    <SequenceFileUpload
+      testIDPrefix="codon-upload"
+      allowedTypes={['DNA', 'RNA']}
+      onApplyRecord={({ sequence, detectedType }) => {
+        const t = detectedType === 'RNA' ? 'RNA' : 'DNA';
+        setSeqType(t);
+        setSeq(sequence);
+        setResult(null);
+        setErr(getSequenceValidationError(sequence, t));
+      }}
+      onClear={clear}
+    />
+    <SeqInput testID="codon-sequence-input" errorTestID="codon-error" seqType={seqType} value={seq} onChange={onChange} error={err} /><View style={styles.btnRow}><Btn testID="codon-analyze-button" title="Analyze" onPress={calc} /><ClearBtn testID="codon-clear-button" onPress={clear} /></View></Card>
+    {result && (<Animated.View style={{ opacity: anim }}><Card testID="codon-result"><View style={styles.resultHeader}><Text style={styles.resultTitle}>Codon Table ({result.seqType})</Text><View style={[styles.badge, { backgroundColor: C.accentDim, borderColor: C.accent }]}><Text style={[styles.badgeText, { color: C.accent }]}>{result.total} codons</Text></View></View>
       <View style={styles.codonTableHeader}><Text style={[styles.codonTH, { flex: 1.2 }]}>CODON</Text><Text style={[styles.codonTH, { flex: 1.5 }]}>AA</Text><Text style={[styles.codonTH, { flex: 0.8, textAlign: 'right' }]}>COUNT</Text><Text style={[styles.codonTH, { flex: 1, textAlign: 'right' }]}>FREQ</Text></View>
-      {result.table.map((row: any, i: number) => (<View key={i} style={[styles.codonTableRow, i % 2 === 0 && { backgroundColor: '#030f1a' }]}><Text style={[styles.codonTD, { flex: 1.2, fontFamily: 'monospace', color: C.accent }]}>{row.codon}</Text><Text style={[styles.codonTD, { flex: 1.5, color: AA_COLOR[row.aa] ?? C.text }]}>{row.aa}</Text><Text style={[styles.codonTD, { flex: 0.8, textAlign: 'right', color: C.white }]}>{row.count}</Text><Text style={[styles.codonTD, { flex: 1, textAlign: 'right', color: C.muted }]}>{row.pct}%</Text></View>))}
+      {result.table.map((row: any, i: number) => (<View key={i} style={[styles.codonTableRow, i % 2 === 0 && { backgroundColor: C.surface2 }]}><Text style={[styles.codonTD, { flex: 1.2, fontFamily: 'monospace', color: C.accent }]}>{row.codon}</Text><Text style={[styles.codonTD, { flex: 1.5, color: AA_COLOR[row.aa] ?? C.text }]}>{row.aa}</Text><Text style={[styles.codonTD, { flex: 0.8, textAlign: 'right', color: C.white }]}>{row.count}</Text><Text style={[styles.codonTD, { flex: 1, textAlign: 'right', color: C.muted }]}>{row.pct}%</Text></View>))}
       {result.remainder > 0 && <Text style={[styles.tmNote, { marginTop: 10 }]}>Frame +1 · {result.remainder} trailing base{result.remainder > 1 ? 's' : ''} excluded (incomplete codon)</Text>}
       <View style={{ marginTop: 12 }}><ExportBtn testID="codon-export-button" onPress={doExport} /></View>
     </Card></Animated.View>)}
-  </ScrollView>);
+  </ToolWithInsights>);
 }
 
-function calculateMolecularWeight(seq: string) {
+function calculateMolecularWeight(seq: string, seqType: 'DNA' | 'RNA' | 'Protein' = 'DNA') {
   const t = seq.trim();
   if (!t) return { error: 'Enter a sequence' };
-  if (!validate(t)) return { error: 'Only A, T, G, C' };
-  const s = cleanSeq(t);
-  if (!s.length) return { error: 'No valid bases' };
-  const A = (s.match(/A/g) || []).length, T = (s.match(/T/g) || []).length, G = (s.match(/G/g) || []).length, Cb = (s.match(/C/g) || []).length;
-  const ssMW = A * MW_TABLE.A + T * MW_TABLE.T + G * MW_TABLE.G + Cb * MW_TABLE.C - 61.96;
-  const compMW = T * MW_TABLE.A + A * MW_TABLE.T + Cb * MW_TABLE.G + G * MW_TABLE.C - 61.96;
-  const dsMW = ssMW + compMW;
-  return { A, T, G, C: Cb, len: s.length, ssMW: ssMW.toFixed(1), dsMW: dsMW.toFixed(1), ssMWNum: ssMW, dsMWNum: dsMW };
+  if (seqType === 'DNA') {
+    if (!validate(t)) return { error: 'Only A, T, G, C' };
+    const s = cleanSeq(t);
+    if (!s.length) return { error: 'No valid bases' };
+    const A = (s.match(/A/g) || []).length, T = (s.match(/T/g) || []).length, G = (s.match(/G/g) || []).length, Cb = (s.match(/C/g) || []).length;
+    const ssMW = A * MW_TABLE.A + T * MW_TABLE.T + G * MW_TABLE.G + Cb * MW_TABLE.C - 61.96;
+    const compMW = T * MW_TABLE.A + A * MW_TABLE.T + Cb * MW_TABLE.G + G * MW_TABLE.C - 61.96;
+    const dsMW = ssMW + compMW;
+    return { A, T, G, C: Cb, len: s.length, ssMW: ssMW.toFixed(1), dsMW: dsMW.toFixed(1), ssMWNum: ssMW, dsMWNum: dsMW, seqType: 'DNA' as const };
+  }
+  if (seqType === 'RNA') {
+    if (!validateSequenceByType(t, 'RNA')) return { error: SEQUENCE_TYPE_META.RNA.invalidError };
+    const s = cleanSequenceByType(t, 'RNA');
+    if (!s.length) return { error: 'No valid bases' };
+    const A = (s.match(/A/g) || []).length, U = (s.match(/U/g) || []).length, G = (s.match(/G/g) || []).length, Cb = (s.match(/C/g) || []).length;
+    const ssMW = A * RNA_MW_TABLE.A + U * RNA_MW_TABLE.U + G * RNA_MW_TABLE.G + Cb * RNA_MW_TABLE.C - 61.96;
+    return { A, U, G, C: Cb, len: s.length, ssMW: ssMW.toFixed(1), ssMWNum: ssMW, seqType: 'RNA' as const };
+  }
+  if (!validateSequenceByType(t, 'Protein')) return { error: SEQUENCE_TYPE_META.Protein.invalidError };
+  const s = cleanSequenceByType(t, 'Protein');
+  if (!s.length) return { error: 'No valid residues' };
+  let sum = 18.015;
+  for (const ch of s) sum += AA_MW_TABLE[ch] ?? 0;
+  return { len: s.length, mw: sum.toFixed(1), mwNum: sum, seqType: 'Protein' as const };
 }
 
 function MWTab() {
+  const { publishToolContext } = useBioAnalyzerContext();
+  const [seqType, setSeqType] = useState<SequenceType>('DNA');
   const [seq, setSeq] = useState(''); const [err, setErr] = useState(''); const [result, setResult] = useState<any>(null); const { anim, run } = useFade();
-  const onChange = (v: string) => { setSeq(v); setErr(v && !validate(v) ? 'Only A, T, G, C' : ''); };
-  const calc = () => { const res = calculateMolecularWeight(seq); if ('error' in res) { setErr(res.error); return; } setErr(''); setResult(res); run(); };
+  const onSelectType = (next: SequenceType) => {
+    setSeqType(next);
+    setResult(null);
+    setErr(getSequenceValidationError(seq, next));
+  };
+  const onChange = (v: string) => { setSeq(v); setErr(getSequenceValidationError(v, seqType)); };
+  const calc = () => {
+    const res = calculateMolecularWeight(seq, seqType);
+    if ('error' in res) { setErr(res.error); return; }
+    setErr('');
+    setResult(res);
+    publishToolContext('mw', {
+      status: 'ready',
+      data: {
+        kind: 'generic',
+        summary: {
+          headline:
+            res.seqType === 'Protein'
+              ? `Protein · ${res.len} aa · ${(res.mwNum / 1000).toFixed(2)} kDa`
+              : res.seqType === 'RNA'
+                ? `RNA · ${res.len} nt · ${(res.ssMWNum / 1000).toFixed(2)} kDa`
+                : `DNA · ${res.len} bp · ss ${(res.ssMWNum / 1000).toFixed(2)} kDa`,
+          seqType: res.seqType,
+          length: res.len,
+          ssMwDa: res.seqType === 'Protein' ? null : Number(res.ssMW),
+          dsMwDa: res.seqType === 'DNA' ? Number(res.dsMW) : null,
+          proteinMwDa: res.seqType === 'Protein' ? Number(res.mw) : null,
+        },
+        warnings: [],
+        activeError: null,
+      },
+    });
+    run();
+  };
   const clear = () => { setSeq(''); setResult(null); setErr(''); };
-  const doExport = () => { if (!result) return; exportCSV('molecular_weight.csv', ['Property', 'Value'], [['Length (bp)', result.len], ['A count', result.A], ['T count', result.T], ['G count', result.G], ['C count', result.C], ['ssDNA MW (Da)', result.ssMW], ['dsDNA MW (Da)', result.dsMW], ['ssDNA MW (kDa)', (result.ssMWNum / 1000).toFixed(2)], ['dsDNA MW (kDa)', (result.dsMWNum / 1000).toFixed(2)]]); };
-  return (<ScrollView contentContainerStyle={styles.tabContent}><Card><Pill label="MOLECULAR WEIGHT" /><Text style={styles.cardTitle}>MW Calculator</Text><Text style={styles.cardDesc}>Approximate molecular weight of unmodified linear 5'-OH/3'-OH ssDNA and dsDNA (computed with explicit complementary strand).</Text><SeqInput testID="mw-sequence-input" errorTestID="mw-error" value={seq} onChange={onChange} error={err} /><View style={styles.btnRow}><Btn testID="mw-calculate-button" title="Calculate MW" onPress={calc} /><ClearBtn testID="mw-clear-button" onPress={clear} /></View></Card>
-    {result && (<Animated.View style={{ opacity: anim }}><Card testID="mw-result"><Text style={styles.resultTitle}>Molecular Weight</Text><View style={styles.statsRow}><StatCard label="Length" value={result.len + ' bp'} color={C.accent} /><StatCard label="ssDNA" value={(result.ssMWNum / 1000).toFixed(2) + ' kDa'} color={C.purple} /><StatCard label="dsDNA" value={(result.dsMWNum / 1000).toFixed(2) + ' kDa'} color={C.gold} /></View><View style={styles.mwDetail}>{(['A', 'T', 'G', 'C'] as const).map(b => (<View key={b} style={styles.mwRow}><View style={[styles.baseDot, { backgroundColor: BASE_COLOR[b], width: 10, height: 10, borderRadius: 5 }]} /><Text style={[styles.mwBase, { color: BASE_COLOR[b] }]}>{b}</Text><Text style={styles.mwCount}>{result[b]} residues</Text><Text style={styles.mwMass}>{(result[b] * MW_TABLE[b]).toFixed(1)} Da</Text></View>))}</View><Text style={[styles.tmNote, { marginBottom: 12 }]}>Approx. anhydrous dNMP residue masses (−61.96 Da per unmodified 5'-OH/3'-OH strand).</Text><ExportBtn testID="mw-export-button" onPress={doExport} /></Card></Animated.View>)}
-  </ScrollView>);
+  const doExport = () => {
+    if (!result) return;
+    if (result.seqType === 'Protein') {
+      exportCSV('molecular_weight.csv', ['Property', 'Value'], [['Type', 'Protein'], ['Length (aa)', result.len], ['MW (Da)', result.mw], ['MW (kDa)', (result.mwNum / 1000).toFixed(2)]]);
+      return;
+    }
+    if (result.seqType === 'RNA') {
+      exportCSV('molecular_weight.csv', ['Property', 'Value'], [['Type', 'RNA'], ['Length (nt)', result.len], ['A count', result.A], ['U count', result.U], ['G count', result.G], ['C count', result.C], ['ssRNA MW (Da)', result.ssMW], ['ssRNA MW (kDa)', (result.ssMWNum / 1000).toFixed(2)]]);
+      return;
+    }
+    exportCSV('molecular_weight.csv', ['Property', 'Value'], [['Type', 'DNA'], ['Length (bp)', result.len], ['A count', result.A], ['T count', result.T], ['G count', result.G], ['C count', result.C], ['ssDNA MW (Da)', result.ssMW], ['dsDNA MW (Da)', result.dsMW], ['ssDNA MW (kDa)', (result.ssMWNum / 1000).toFixed(2)], ['dsDNA MW (kDa)', (result.dsMWNum / 1000).toFixed(2)]]);
+  };
+  return (<ToolWithInsights testID="mw-insights-panel" insight={buildMWInsights(result)}><Card><Pill label="MOLECULAR WEIGHT" /><Text style={styles.cardTitle}>MW Calculator</Text><Text style={styles.cardDesc}>Approximate molecular weight for {seqType === 'DNA' ? "unmodified linear 5'-OH/3'-OH ssDNA and dsDNA" : seqType === 'RNA' ? "unmodified linear 5'-OH/3'-OH ssRNA" : 'neutral polypeptide chains (+18.02 Da terminal H₂O)'}.</Text>
+    <SequenceTypeSelector value={seqType} options={['DNA', 'RNA', 'Protein']} onChange={onSelectType} testIDPrefix="mw-seqtype" />
+    <SequenceFileUpload
+      testIDPrefix="mw-upload"
+      allowedTypes={['DNA', 'RNA', 'Protein']}
+      onApplyRecord={({ sequence, detectedType }) => {
+        setSeqType(detectedType);
+        setSeq(sequence);
+        setResult(null);
+        setErr(getSequenceValidationError(sequence, detectedType));
+      }}
+      onClear={clear}
+    />
+    <SeqInput testID="mw-sequence-input" errorTestID="mw-error" seqType={seqType} value={seq} onChange={onChange} error={err} /><View style={styles.btnRow}><Btn testID="mw-calculate-button" title="Calculate MW" onPress={calc} /><ClearBtn testID="mw-clear-button" onPress={clear} /></View></Card>
+    {result && (<Animated.View style={{ opacity: anim }}><Card testID="mw-result"><Text style={styles.resultTitle}>Molecular Weight ({result.seqType})</Text>
+      {result.seqType === 'Protein' ? (
+        <>
+          <View style={styles.statsRow}><StatCard label="Length" value={result.len + ' aa'} color={C.accent} /><StatCard label="Protein" value={(result.mwNum / 1000).toFixed(2) + ' kDa'} color={C.purple} /><StatCard label="Mass (Da)" value={result.mw} color={C.gold} /></View>
+          <Text style={[styles.tmNote, { marginBottom: 12 }]}>Average neutral amino acid residue masses (+18.015 Da for N/C-terminal H₂O).</Text>
+        </>
+      ) : result.seqType === 'RNA' ? (
+        <>
+          <View style={styles.statsRow}><StatCard label="Length" value={result.len + ' nt'} color={C.accent} /><StatCard label="ssRNA" value={(result.ssMWNum / 1000).toFixed(2) + ' kDa'} color={C.purple} /></View>
+          <View style={styles.mwDetail}>{(['A', 'U', 'G', 'C'] as const).map(b => (<View key={b} style={styles.mwRow}><View style={[styles.baseDot, { backgroundColor: BASE_COLOR[b], width: 10, height: 10, borderRadius: 5 }]} /><Text style={[styles.mwBase, { color: BASE_COLOR[b] }]}>{b}</Text><Text style={styles.mwCount}>{result[b]} residues</Text><Text style={styles.mwMass}>{(result[b] * RNA_MW_TABLE[b]).toFixed(1)} Da</Text></View>))}</View>
+          <Text style={[styles.tmNote, { marginBottom: 12 }]}>Approx. anhydrous rNMP residue masses (−61.96 Da for unmodified 5'-OH/3'-OH ssRNA).</Text>
+        </>
+      ) : (
+        <>
+          <View style={styles.statsRow}><StatCard label="Length" value={result.len + ' bp'} color={C.accent} /><StatCard label="ssDNA" value={(result.ssMWNum / 1000).toFixed(2) + ' kDa'} color={C.purple} /><StatCard label="dsDNA" value={(result.dsMWNum / 1000).toFixed(2) + ' kDa'} color={C.gold} /></View>
+          <View style={styles.mwDetail}>{(['A', 'T', 'G', 'C'] as const).map(b => (<View key={b} style={styles.mwRow}><View style={[styles.baseDot, { backgroundColor: BASE_COLOR[b], width: 10, height: 10, borderRadius: 5 }]} /><Text style={[styles.mwBase, { color: BASE_COLOR[b] }]}>{b}</Text><Text style={styles.mwCount}>{result[b]} residues</Text><Text style={styles.mwMass}>{(result[b] * MW_TABLE[b]).toFixed(1)} Da</Text></View>))}</View>
+          <Text style={[styles.tmNote, { marginBottom: 12 }]}>Approx. anhydrous dNMP residue masses (−61.96 Da per unmodified 5'-OH/3'-OH strand).</Text>
+        </>
+      )}
+      <ExportBtn testID="mw-export-button" onPress={doExport} /></Card></Animated.View>)}
+  </ToolWithInsights>);
 }
 
 function FastaTab() {
+  const { publishToolContext } = useBioAnalyzerContext();
   const [seqs, setSeqs] = useState<FastaSeq[]>([]);
   const [loading, setLoading] = useState(false);
   const [fileName, setFileName] = useState('');
@@ -1312,18 +2049,57 @@ function FastaTab() {
 
   const pickFile = async () => {
     try {
-      const res = await DocumentPicker.getDocumentAsync({ type: ['*/*'], copyToCacheDirectory: true });
-      if (res.canceled || !res.assets?.[0]) return;
-      const asset = res.assets[0];
+      const picked = await pickAndReadSequenceFile();
+      if (picked.canceled || !('rawText' in picked)) return;
       setLoading(true);
-      const content = await readFileAsText(asset.uri);
-      const parsed = parseFasta(content);
-      if (parsed.length === 0) { showAlert('Parse Error', 'No valid FASTA sequences found.'); setLoading(false); return; }
-      setSeqs(parsed); setFileName(asset.name); setSelected(null); setAlnResult(null);
+      const parsedFile = parseSequenceFileContent(picked.rawText, picked.fileName);
+      const parsed: FastaSeq[] = parsedFile.records.map((rec) => {
+        const type: FastaSeq['type'] =
+          rec.detectedType === 'DNA' || rec.detectedType === 'RNA' || rec.detectedType === 'Protein'
+            ? rec.detectedType
+            : 'Unknown';
+        const G = (rec.sequence.match(/G/g) || []).length;
+        const Cb = (rec.sequence.match(/C/g) || []).length;
+        const gc = (type === 'DNA' || type === 'RNA') ? ((G + Cb) / rec.length) * 100 : 0;
+        return {
+          id: rec.id,
+          description: rec.description,
+          sequence: rec.sequence,
+          length: rec.length,
+          gc,
+          type,
+        };
+      });
+      setSeqs(parsed); setFileName(picked.fileName); setSelected(null); setAlnResult(null);
       const dnaIdxs = parsed.map((s, i) => s.type === 'DNA' ? i : -1).filter(i => i !== -1);
       if (dnaIdxs.length >= 2) { setAlnIdx1(dnaIdxs[0]); setAlnIdx2(dnaIdxs[1]); }
+      const st = computeFastaStats(parsed);
+      publishToolContext('fasta', {
+        status: 'ready',
+        data: {
+          kind: 'generic',
+          summary: {
+            headline: `${picked.fileName} · ${st.total} sequence${st.total === 1 ? '' : 's'}`,
+            fileName: picked.fileName,
+            totalSequences: st.total,
+            dnaCount: st.dna,
+            rnaCount: st.rna,
+            proteinCount: st.protein,
+            avgLength: Number(st.avgLen),
+            minLength: st.minLen,
+            maxLength: st.maxLen,
+            avgGcPct: Number(st.avgGC),
+            recordIds: parsed.slice(0, 8).map(r => `${r.id}(${r.type},${r.length})`),
+          },
+          warnings: [],
+          activeError: null,
+        },
+      });
       run(); setLoading(false);
-    } catch { showAlert('Error', 'Could not read file.'); setLoading(false); }
+    } catch (e: unknown) {
+      showAlert('Parse Error', e instanceof Error ? e.message : 'Could not read file.');
+      setLoading(false);
+    }
   };
   const clearAll = () => { setSeqs([]); setFileName(''); setSelected(null); setFilter(''); setAlnResult(null); };
   const filtered = seqs.filter(s => s.id.toLowerCase().includes(filter.toLowerCase()) || s.description.toLowerCase().includes(filter.toLowerCase()));
@@ -1356,19 +2132,19 @@ function FastaTab() {
       <Text style={styles.cardDesc}>Upload a .fasta / .fa / .fna / .faa file to parse, browse, align, and export all sequences.</Text>
       <TouchableOpacity testID="fasta-upload-button" style={styles.uploadBox} onPress={pickFile} activeOpacity={0.8}>
         {loading ? <ActivityIndicator color={C.accent} size="large" /> : <>
-          <Text style={styles.uploadIcon}>📂</Text>
+          <View style={styles.uploadIconBox}><LucideIcon name='upload' size={22} color={C.accent} /></View>
           <Text style={styles.uploadText}>{fileName || 'Tap to upload FASTA file'}</Text>
           <Text style={styles.uploadSub}>.fasta  .fa  .fna  .faa  .txt</Text>
         </>}
       </TouchableOpacity>
       {seqs.length > 0 && <View style={styles.btnRow}><Btn testID="fasta-upload-new-button" title="Upload New" onPress={pickFile} /><ClearBtn testID="fasta-clear-button" onPress={clearAll} /></View>}
     </Card>
-    {seqs.length > 0 && (<Card><View style={[styles.btnRow, { marginTop: 0 }]}>{(['list', 'stats', 'align'] as const).map(v => (<TouchableOpacity key={v} testID={`fasta-view-${v}`} style={[styles.modeBtn, view === v && styles.modeBtnActive]} onPress={() => setView(v)} activeOpacity={0.8}><Text style={[styles.modeBtnText, view === v && { color: C.bg }]}>{v === 'list' ? '📋 List' : v === 'stats' ? '📊 Stats' : '🔗 Align'}</Text></TouchableOpacity>))}</View></Card>)}
+    {seqs.length > 0 && (<Card><View style={[styles.btnRow, { marginTop: 0 }]}>{(['list', 'stats', 'align'] as const).map(v => (<TouchableOpacity key={v} testID={`fasta-view-${v}`} style={[styles.modeBtn, view === v && styles.modeBtnActive]} onPress={() => setView(v)} activeOpacity={0.8}><Text style={[styles.modeBtnText, view === v && { color: C.onAccent }]}>{v === 'list' ? 'List' : v === 'stats' ? 'Stats' : 'Align'}</Text></TouchableOpacity>))}</View></Card>)}
     {seqs.length > 0 && view === 'list' && (<Animated.View style={{ opacity: anim }}><Card testID="fasta-list-result"><View style={styles.resultHeader}><Text style={styles.resultTitle}>Sequences ({filtered.length})</Text><ExportBtn testID="fasta-export-csv-button" onPress={doExportStats} label="Export CSV" /></View><TextInput testID="fasta-filter-input" value={filter} onChangeText={setFilter} placeholder="Search by ID or description…" placeholderTextColor={C.muted} style={[styles.input, { minHeight: 42, marginBottom: 12 }]} />{filtered.slice(0, 50).map((s, i) => (<TouchableOpacity key={`${s.id}-${i}`} onPress={() => setSelected(selected === s ? null : s)} style={[styles.fastaRow, selected === s && { backgroundColor: C.accentDim, borderColor: C.accent, borderWidth: 1 }]}><View style={styles.fastaLeft}><View style={[styles.typeBadge, { borderColor: TYPE_COLOR[s.type] }]}><Text style={[styles.typeBadgeText, { color: TYPE_COLOR[s.type] }]}>{s.type}</Text></View><Text style={styles.fastaId} numberOfLines={1}>{s.id}</Text>{s.description ? <Text style={styles.fastaDesc} numberOfLines={1}>{s.description}</Text> : null}</View><View style={styles.fastaRight}><Text style={styles.fastaLen}>{s.length.toLocaleString()}</Text><Text style={styles.fastaLenUnit}>{s.type === 'Protein' ? 'aa' : 'bp'}</Text>{(s.type === 'DNA' || s.type === 'RNA') && <Text style={styles.fastaGC}>GC {s.gc.toFixed(1)}%</Text>}</View></TouchableOpacity>))}{filtered.length > 50 && <Text style={[styles.cardDesc, { textAlign: 'center', marginTop: 8 }]}>Showing first 50 of {filtered.length} — use search to filter</Text>}</Card>
       {selected && (<Card style={{ borderColor: C.accent }}><View style={styles.resultHeader}><Text style={styles.resultTitle}>{selected.id}</Text><View style={[styles.badge, { backgroundColor: TYPE_COLOR[selected.type] + '22', borderColor: TYPE_COLOR[selected.type] }]}><Text style={[styles.badgeText, { color: TYPE_COLOR[selected.type] }]}>{selected.type}</Text></View></View>{selected.description ? <Text style={[styles.cardDesc, { marginBottom: 12 }]}>{selected.description}</Text> : null}<View style={styles.statsRow}><StatCard label="Length" value={selected.length.toLocaleString() + (selected.type === 'Protein' ? ' aa' : ' bp')} color={C.accent} />{(selected.type === 'DNA' || selected.type === 'RNA') && <StatCard label="GC Content" value={selected.gc.toFixed(2) + '%'} color={C.gold} />}</View><Text style={styles.inputLabel}>SEQUENCE PREVIEW (first 200 chars)</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.monoBox}><Text style={[styles.monoSeq, { color: TYPE_COLOR[selected.type], fontSize: 12 }]}>{selected.sequence.slice(0, 200)}{selected.sequence.length > 200 ? '…' : ''}</Text></ScrollView>{(selected.type === 'DNA' || selected.type === 'RNA') && (() => { const s = selected.sequence; const tBase = selected.type === 'RNA' ? 'U' : 'T'; const A = (s.match(/A/g) || []).length, T = (s.match(new RegExp(tBase, 'g')) || []).length, G = (s.match(/G/g) || []).length, Cb = (s.match(/C/g) || []).length; return (<View><SectionTitle t="BASE COMPOSITION" /><View style={styles.baseRow}>{[['A', A], [tBase, T], ['G', G], ['C', Cb]].map(([b, cnt]) => <BaseTag key={b as string} base={b as string} count={cnt as number} total={s.length} />)}</View></View>); })()}<ExportBtn testID="fasta-export-selected-button" onPress={() => exportText(`${selected.id}.fasta`, `>${selected.id} ${selected.description}\n${selected.sequence}`)} label="Export FASTA" /></Card>)}
     </Animated.View>)}
     {seqs.length > 0 && view === 'stats' && stats && (<Animated.View style={{ opacity: anim }}><Card testID="fasta-stats-result"><View style={styles.resultHeader}><Text style={styles.resultTitle}>Statistics Dashboard</Text><ExportBtn onPress={doExportStats} /></View><View style={styles.statsRow}><StatCard label="Total Seqs" value={String(stats.total)} color={C.accent} /><StatCard label="Avg Length" value={stats.avgLen + ' bp'} color={C.purple} /><StatCard label="Avg GC%" value={stats.avgGC + '%'} color={C.gold} /></View><View style={styles.statsRow}><StatCard label="DNA" value={String(stats.dna)} color={C.accent} /><StatCard label="RNA" value={String(stats.rna)} color={C.gold} /><StatCard label="Protein" value={String(stats.protein)} color={C.purple} /></View><View style={styles.statsRow}><StatCard label="Max Length" value={stats.maxLen.toLocaleString() + ' bp'} color={C.green} /><StatCard label="Min Length" value={stats.minLen.toLocaleString() + ' bp'} color={C.warn} /></View><GCDistChart /><View style={[styles.monoBox, { marginTop: 4 }]}><Text style={[styles.monoLabel, { color: C.green }]}>LONGEST — {stats.longest.id}</Text><Text style={{ color: C.text, fontSize: 12 }}>{stats.longest.length.toLocaleString()} bp · GC {stats.longest.gc.toFixed(1)}%</Text></View><View style={[styles.monoBox, { marginTop: 8 }]}><Text style={[styles.monoLabel, { color: C.warn }]}>SHORTEST — {stats.shortest.id}</Text><Text style={{ color: C.text, fontSize: 12 }}>{stats.shortest.length.toLocaleString()} bp · GC {stats.shortest.gc.toFixed(1)}%</Text></View></Card></Animated.View>)}
-    {seqs.length > 0 && view === 'align' && (<Animated.View style={{ opacity: anim }}><Card testID="fasta-align-result"><Text style={styles.resultTitle}>Pairwise Alignment from FASTA</Text><Text style={styles.cardDesc}>Select two DNA sequences from your file and align them (max 200 bp each).</Text>{seqs.filter(s => s.type === 'DNA').length < 2 ? <Text style={styles.cardDesc}>At least 2 DNA sequences are required for pairwise alignment.</Text> : <><Text style={styles.inputLabel}>SEQUENCE 1</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}><View style={{ flexDirection: 'row', gap: 6 }}>{seqs.map((s, idx) => s.type === 'DNA' ? (<TouchableOpacity key={`${s.id}-${idx}`} onPress={() => setAlnIdx1(idx)} style={[styles.seqPickerBtn, alnIdx1 === idx && styles.seqPickerBtnActive]}><Text style={[styles.seqPickerText, alnIdx1 === idx && { color: C.bg }]} numberOfLines={1}>{s.id}</Text></TouchableOpacity>) : null)}</View></ScrollView><Text style={styles.inputLabel}>SEQUENCE 2</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}><View style={{ flexDirection: 'row', gap: 6 }}>{seqs.map((s, idx) => s.type === 'DNA' ? (<TouchableOpacity key={`${s.id}-${idx}`} onPress={() => setAlnIdx2(idx)} style={[styles.seqPickerBtn, alnIdx2 === idx && styles.seqPickerBtnActive]}><Text style={[styles.seqPickerText, alnIdx2 === idx && { color: C.bg }]} numberOfLines={1}>{s.id}</Text></TouchableOpacity>) : null)}</View></ScrollView><Btn testID="fasta-run-alignment-button" title="Run Alignment" onPress={runAlign} />{alnResult && (<View style={{ marginTop: 14 }}>{alnResult.truncated && <Text style={[styles.tmNote, { marginBottom: 10, color: C.gold }]}>Notice: sequences longer than 200 bp were aligned using their first 200 bp.</Text>}<View style={styles.statsRow}><StatCard label="Identity" value={alnResult.identity + '%'} color={C.accent} /><StatCard label="Matches" value={String(alnResult.matches)} color={C.green} /><StatCard label="Score" value={String(alnResult.score)} color={C.purple} /></View><Text style={styles.inputLabel}>ALIGNMENT</Text><View style={styles.alignBox}><ScrollView horizontal showsHorizontalScrollIndicator><View><Text style={[styles.alignSeq, { color: C.accent }]}>{seqs[alnIdx1]?.id.slice(0, 8).padEnd(8)}  {alnResult.a1}</Text><Text style={styles.alignMid}>{''.padEnd(10)}  {alnResult.mid}</Text><Text style={[styles.alignSeq, { color: C.gold }]}>{seqs[alnIdx2]?.id.slice(0, 8).padEnd(8)}  {alnResult.a2}</Text></View></ScrollView></View><ExportBtn testID="fasta-export-alignment-button" onPress={doExportAlign} label="Export Alignment TXT" /></View>)}</>}</Card></Animated.View>)}
+    {seqs.length > 0 && view === 'align' && (<Animated.View style={{ opacity: anim }}><Card testID="fasta-align-result"><Text style={styles.resultTitle}>Pairwise Alignment from FASTA</Text><Text style={styles.cardDesc}>Select two DNA sequences from your file and align them (max 200 bp each).</Text>{seqs.filter(s => s.type === 'DNA').length < 2 ? <Text style={styles.cardDesc}>At least 2 DNA sequences are required for pairwise alignment.</Text> : <><Text style={styles.inputLabel}>SEQUENCE 1</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}><View style={{ flexDirection: 'row', gap: 6 }}>{seqs.map((s, idx) => s.type === 'DNA' ? (<TouchableOpacity key={`${s.id}-${idx}`} onPress={() => setAlnIdx1(idx)} style={[styles.seqPickerBtn, alnIdx1 === idx && styles.seqPickerBtnActive]}><Text style={[styles.seqPickerText, alnIdx1 === idx && { color: C.onAccent }]} numberOfLines={1}>{s.id}</Text></TouchableOpacity>) : null)}</View></ScrollView><Text style={styles.inputLabel}>SEQUENCE 2</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}><View style={{ flexDirection: 'row', gap: 6 }}>{seqs.map((s, idx) => s.type === 'DNA' ? (<TouchableOpacity key={`${s.id}-${idx}`} onPress={() => setAlnIdx2(idx)} style={[styles.seqPickerBtn, alnIdx2 === idx && styles.seqPickerBtnActive]}><Text style={[styles.seqPickerText, alnIdx2 === idx && { color: C.onAccent }]} numberOfLines={1}>{s.id}</Text></TouchableOpacity>) : null)}</View></ScrollView><Btn testID="fasta-run-alignment-button" title="Run Alignment" onPress={runAlign} />{alnResult && (<View style={{ marginTop: 14 }}>{alnResult.truncated && <Text style={[styles.tmNote, { marginBottom: 10, color: C.gold }]}>Notice: sequences longer than 200 bp were aligned using their first 200 bp.</Text>}<View style={styles.statsRow}><StatCard label="Identity" value={alnResult.identity + '%'} color={C.accent} /><StatCard label="Matches" value={String(alnResult.matches)} color={C.green} /><StatCard label="Score" value={String(alnResult.score)} color={C.purple} /></View><Text style={styles.inputLabel}>ALIGNMENT</Text><View style={styles.alignBox}><ScrollView horizontal showsHorizontalScrollIndicator><View><Text style={[styles.alignSeq, { color: C.accent }]}>{seqs[alnIdx1]?.id.slice(0, 8).padEnd(8)}  {alnResult.a1}</Text><Text style={styles.alignMid}>{''.padEnd(10)}  {alnResult.mid}</Text><Text style={[styles.alignSeq, { color: C.gold }]}>{seqs[alnIdx2]?.id.slice(0, 8).padEnd(8)}  {alnResult.a2}</Text></View></ScrollView></View><ExportBtn testID="fasta-export-alignment-button" onPress={doExportAlign} label="Export Alignment TXT" /></View>)}</>}</Card></Animated.View>)}
   </ScrollView>);
 }
 
@@ -1426,7 +2202,7 @@ function build3DmolHTML(pdbText: string, style: string, colorScheme: string, lig
 <body>
 <div id="viewer"><div id="loading">Loading 3D structure…</div></div>
 <div id="info">Drag to rotate • Scroll to zoom • Right-drag to pan</div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.1.0/3Dmol-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.1.0/3Dmol-min.js" integrity="sha384-TxfnTy2TY3ms7kc3hVNjePx2ekn5oouyllBzqjsaZMmtran9oNs+yTKd0TY+x0eY" crossorigin="anonymous"></script>
 <script>
 window.onload = function() {
   try {
@@ -1501,6 +2277,7 @@ function summarizePDB(text: string): {
 
 // ─── PDB TAB ─────────────────────────────────────────────────────────────────
 function PDBTab() {
+  const { publishToolContext } = useBioAnalyzerContext();
   const [pdbText, setPdbText] = useState('');
   const [fileName, setFileName] = useState('');
   const [loading, setLoading] = useState(false);
@@ -1519,15 +2296,33 @@ function PDBTab() {
       setPdbText(text);
       setFileName(res.assets[0].name);
       setInfo(summary);
+      publishToolContext('pdb', {
+        status: 'ready',
+        data: {
+          kind: 'generic',
+          summary: {
+            headline: `${res.assets[0].name} · ${summary.chains} chain${summary.chains === 1 ? '' : 's'} · ${summary.residues} res`,
+            fileName: res.assets[0].name,
+            chains: summary.chains,
+            residues: summary.residues,
+            atoms: summary.atoms,
+            waters: summary.waters,
+            models: summary.models,
+            hetatmOnly: summary.hetatmOnly,
+          },
+          warnings: [],
+          activeError: null,
+        },
+      });
       setLoading(false);
     } catch { showAlert('Error', 'Could not read PDB file.'); setLoading(false); }
   };
 
   const styleOptions: { key: 'cartoon' | 'surface' | 'stick' | 'line'; label: string }[] = [
-    { key: 'cartoon', label: '🎀 Ribbon' },
-    { key: 'surface', label: '🌐 Surface' },
-    { key: 'stick', label: '🔗 Stick' },
-    { key: 'line', label: '📐 Wire' },
+    { key: 'cartoon', label: 'Ribbon' },
+    { key: 'surface', label: 'Surface' },
+    { key: 'stick', label: 'Stick' },
+    { key: 'line', label: 'Wire' },
   ];
   const colorOptions = [
     { key: 'spectrum', label: 'Rainbow' },
@@ -1549,7 +2344,7 @@ function PDBTab() {
           {loading
             ? <ActivityIndicator color={C.accent} size="large" />
             : <>
-              <Text style={styles.uploadIcon}>🔬</Text>
+              <View style={styles.uploadIconBox}><LucideIcon name='microscope' size={22} color={C.accent} /></View>
               <Text style={styles.uploadText}>{fileName || 'Tap to upload .pdb file'}</Text>
               <Text style={styles.uploadSub}>RCSB Protein Data Bank format</Text>
             </>
@@ -1585,7 +2380,7 @@ function PDBTab() {
                   testID={`pdb-style-${o.key}`}
                   style={[styles.modeBtn, { flex: 0, paddingHorizontal: 14 }, style === o.key && styles.modeBtnActive]}
                   onPress={() => setStyle(o.key)} activeOpacity={0.8}>
-                  <Text style={[styles.modeBtnText, style === o.key && { color: C.bg }]}>{o.label}</Text>
+                  <Text style={[styles.modeBtnText, style === o.key && { color: C.onAccent }]}>{o.label}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -1599,7 +2394,7 @@ function PDBTab() {
                   testID={`pdb-color-${o.key}`}
                   style={[styles.modeBtn, { flex: 0, paddingHorizontal: 14 }, colorScheme === o.key && { backgroundColor: C.gold, borderColor: C.gold }]}
                   onPress={() => setColorScheme(o.key)} activeOpacity={0.8}>
-                  <Text style={[styles.modeBtnText, colorScheme === o.key && { color: C.bg }]}>{o.label}</Text>
+                  <Text style={[styles.modeBtnText, colorScheme === o.key && { color: C.onAccent }]}>{o.label}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -1614,19 +2409,19 @@ function PDBTab() {
             />
           </View>
           <View style={styles.webviewHint}>
-            <Text style={styles.webviewHintTxt}>🖱 Drag · Scroll to zoom · Two-finger pan</Text>
+            <Text style={styles.webviewHintTxt}>Drag to rotate · Scroll to zoom · Two-finger pan</Text>
           </View>
         </Card>
       ) : !loading && (
         <Card>
           <Text style={[styles.cardTitle, { fontSize: 15 }]}>How it works</Text>
           {[
-            '🎀 Real ribbon/cartoon rendering via 3Dmol.js',
-            '🌐 Molecular surface with transparency',
-            '🔗 Stick & wireframe modes',
-            '🎨 Rainbow, chain, secondary structure, element colouring',
-            '🖱 Drag to rotate · Scroll to zoom · Right-drag to pan',
-            '📂 Get PDB files free from rcsb.org',
+            'Ribbon/cartoon rendering via 3Dmol.js',
+            'Molecular surface with transparency',
+            'Stick & wireframe modes',
+            'Rainbow, chain, secondary structure, and element colouring',
+            'Drag to rotate · Scroll to zoom · Right-drag to pan',
+            'Download PDB structures from rcsb.org',
           ].map((t, i) => <Text key={i} style={{ color: C.text, fontSize: 13, marginBottom: 8 }}>{t}</Text>)}
           <View style={[styles.monoBox, { marginTop: 8 }]}>
             <Text style={[styles.monoLabel, { color: C.accent }]}>GET FREE PDB FILES</Text>
@@ -2024,7 +2819,7 @@ function MutantViewerTab() {
 <style>*{margin:0;padding:0}body{background:#020b12;width:100vw;height:100vh}</style>
 </head><body>
 <div id="viewer" style="width:100%;height:100%"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.1.0/3Dmol-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.1.0/3Dmol-min.js" integrity="sha384-TxfnTy2TY3ms7kc3hVNjePx2ekn5oouyllBzqjsaZMmtran9oNs+yTKd0TY+x0eY" crossorigin="anonymous"></script>
 <script>
 window.onload=function(){
   var viewer=$3Dmol.createViewer('viewer',{backgroundColor:'#020b12'});
@@ -2131,7 +2926,7 @@ window.onload=function(){
         </Text>
         <TouchableOpacity testID="mutant-upload-button" style={styles.uploadBox} onPress={pickPDB} activeOpacity={0.8} disabled={running}>
           {loading ? <ActivityIndicator color={C.accent} size="large" /> : <>
-            <Text style={styles.uploadIcon}>🔬</Text>
+            <View style={styles.uploadIconBox}><LucideIcon name='microscope' size={22} color={C.accent} /></View>
             <Text style={styles.uploadText}>{fileName || 'Tap to upload .pdb file'}</Text>
             <Text style={styles.uploadSub}>Protein Data Bank format (max 500 residues)</Text>
           </>}
@@ -2165,8 +2960,8 @@ window.onload=function(){
                         `Chain ${r.chain || '—'} · ${r.resName}${r.resSeq}${r.icode} → ${nextTarget}`
                       ));
                     }}>
-                    <Text style={[styles.resBadgeTop, active && { color: C.bg }]}>{r.resName}</Text>
-                    <Text style={[styles.resBadgeBot, active && { color: C.bg }]}>{r.chain}{r.resSeq}{r.icode}</Text>
+                    <Text style={[styles.resBadgeTop, active && { color: C.onAccent }]}>{r.resName}</Text>
+                    <Text style={[styles.resBadgeBot, active && { color: C.onAccent }]}>{r.chain}{r.resSeq}{r.icode}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -2191,8 +2986,8 @@ window.onload=function(){
                         ));
                       }
                     }}>
-                    <Text style={[styles.resBadgeTop, targetAA === aa && { color: C.bg }]}>{aa}</Text>
-                    <Text style={[styles.resBadgeBot, targetAA === aa && { color: C.bg }]}>{AA_CODES_MAP[aa]}</Text>
+                    <Text style={[styles.resBadgeTop, targetAA === aa && { color: C.onAccent }]}>{aa}</Text>
+                    <Text style={[styles.resBadgeBot, targetAA === aa && { color: C.onAccent }]}>{AA_CODES_MAP[aa]}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -2282,7 +3077,7 @@ window.onload=function(){
                 }}
                 activeOpacity={0.8}
               >
-                <Text style={[styles.modeBtnText, safeFrameIdx === 0 && { color: C.bg }]}>
+                <Text style={[styles.modeBtnText, safeFrameIdx === 0 && { color: C.onAccent }]}>
                   Wild-Type ({mutResult.wild_type_residue}{mutResult.residue_number}{mutResult.insertion_code})
                 </Text>
               </TouchableOpacity>
@@ -2299,7 +3094,7 @@ window.onload=function(){
                 }}
                 activeOpacity={0.8}
               >
-                <Text style={[styles.modeBtnText, safeFrameIdx === totalFrames - 1 && { color: C.bg }]}>
+                <Text style={[styles.modeBtnText, safeFrameIdx === totalFrames - 1 && { color: C.onAccent }]}>
                   Mutant ({mutResult.mutant_residue}{mutResult.residue_number}{mutResult.insertion_code})
                 </Text>
               </TouchableOpacity>
@@ -2755,11 +3550,11 @@ window.onload=function(){
         <Card>
           <Text style={[styles.cardTitle, { fontSize: 15 }]}>How it works</Text>
           {[
-            '📂 Upload a protein .pdb file (≤500 standard residues)',
-            '🔵 Pick a residue and choose the target amino acid',
-            '⚙ Run server-side PDBFixer + OpenMM (CPU) restrained minimization',
-            '🔬 Toggle between the minimized Wild-Type and Mutant 3D structures',
-            '📊 Inspect local RMSD, neighbor counts, steric clashes, and restraint metrics',
+            '1. Upload a protein .pdb file (≤500 standard residues)',
+            '2. Pick a residue and choose the target amino acid',
+            '3. Run server-side PDBFixer + OpenMM (CPU) restrained minimization',
+            '4. Toggle between the minimized Wild-Type and Mutant 3D structures',
+            '5. Inspect local RMSD, neighbor counts, steric clashes, and restraint metrics',
           ].map((t, i) => (
             <Text key={i} style={{ color: C.text, fontSize: 13, marginBottom: 8 }}>{t}</Text>
           ))}
@@ -3554,7 +4349,7 @@ function DockingTab() {
         <Text style={styles.sectionTitle}>1. UPLOAD PROTEIN &amp; LIGAND</Text>
         <TouchableOpacity testID="docking-upload-protein-button" style={styles.uploadBox} onPress={pickProtein} activeOpacity={0.8} disabled={preparing || isDockingActive}>
           {loadingProt ? <ActivityIndicator color={C.accent} /> : <>
-            <Text style={styles.uploadIcon}>🧪</Text>
+            <View style={styles.uploadIconBox}><LucideIcon name='flask' size={22} color={C.accent} /></View>
             <Text style={styles.uploadText}>{protFile || 'Tap to upload receptor .pdb'}</Text>
             <Text style={styles.uploadSub}>Protein Data Bank (.pdb, max 5 MB)</Text>
           </>}
@@ -3569,7 +4364,7 @@ function DockingTab() {
                 onPress={() => setSelectedChains([])}
                 disabled={preparing || isDockingActive}
               >
-                <Text style={[styles.modeBtnText, selectedChains.length === 0 && { color: C.bg }]}>All ({availableChains.join(',')})</Text>
+                <Text style={[styles.modeBtnText, selectedChains.length === 0 && { color: C.onAccent }]}>All ({availableChains.join(',')})</Text>
               </TouchableOpacity>
               {availableChains.map(ch => {
                 const active = selectedChains.includes(ch);
@@ -3584,7 +4379,7 @@ function DockingTab() {
                     }
                     disabled={preparing || isDockingActive}
                   >
-                    <Text style={[styles.modeBtnText, active && { color: C.bg }]}>Chain {ch}</Text>
+                    <Text style={[styles.modeBtnText, active && { color: C.onAccent }]}>Chain {ch}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -3614,7 +4409,7 @@ function DockingTab() {
 
         <TouchableOpacity testID="docking-upload-ligand-button" style={[styles.uploadBox, { marginTop: 10 }]} onPress={pickLigand} activeOpacity={0.8} disabled={preparing || isDockingActive}>
           {loadingLig ? <ActivityIndicator color={C.gold} /> : <>
-            <Text style={styles.uploadIcon}>💊</Text>
+            <View style={styles.uploadIconBox}><LucideIcon name='atom' size={22} color={C.accent2} /></View>
             <Text style={styles.uploadText}>{ligFile || 'Tap to upload ligand (.sdf / .mol / .mol2 / .pdb / .pdbqt)'}</Text>
             <Text style={styles.uploadSub}>Format: {ligFormat.toUpperCase()} · single connected molecule (max 150 heavy atoms)</Text>
           </>}
@@ -3628,7 +4423,7 @@ function DockingTab() {
             onPress={() => setLigProtMode('preserve_input')}
             disabled={preparing || isDockingActive}
           >
-            <Text style={[styles.modeBtnText, ligProtMode === 'preserve_input' && { color: C.bg }]}>Preserve Input (Default)</Text>
+            <Text style={[styles.modeBtnText, ligProtMode === 'preserve_input' && { color: C.onAccent }]}>Preserve Input (Default)</Text>
           </TouchableOpacity>
           <TouchableOpacity
             testID="docking-protonation-heuristic"
@@ -3642,7 +4437,7 @@ function DockingTab() {
             }}
             disabled={preparing || isDockingActive || ligFormat === 'pdbqt'}
           >
-            <Text style={[styles.modeBtnText, ligProtMode === 'heuristic_ph' && { color: C.bg }]}>Heuristic pH (Open Babel)</Text>
+            <Text style={[styles.modeBtnText, ligProtMode === 'heuristic_ph' && { color: C.onAccent }]}>Heuristic pH (Open Babel)</Text>
           </TouchableOpacity>
         </View>
         {ligFormat === 'pdbqt' && (
@@ -3670,20 +4465,20 @@ function DockingTab() {
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
           <TouchableOpacity testID="docking-toggle-remove-waters" style={styles.toggleRow} onPress={() => setRemoveWaters(v => !v)} activeOpacity={0.8}>
             <View style={[styles.toggleBox, removeWaters && { backgroundColor: C.accent, borderColor: C.accent }]}>
-              {removeWaters && <Text style={{ color: C.bg, fontSize: 11, fontWeight: '800' }}>✓</Text>}
+              {removeWaters && <Text style={{ color: C.onAccent, fontSize: 11, fontWeight: '800' }}>✓</Text>}
             </View>
             <Text style={styles.toggleLabel}>Remove waters</Text>
           </TouchableOpacity>
           <TouchableOpacity testID="docking-toggle-remove-het" style={styles.toggleRow} onPress={() => setRemoveHet(v => !v)} activeOpacity={0.8}>
             <View style={[styles.toggleBox, removeHet && { backgroundColor: C.accent, borderColor: C.accent }]}>
-              {removeHet && <Text style={{ color: C.bg, fontSize: 11, fontWeight: '800' }}>✓</Text>}
+              {removeHet && <Text style={{ color: C.onAccent, fontSize: 11, fontWeight: '800' }}>✓</Text>}
             </View>
             <Text style={styles.toggleLabel}>Remove heteroatoms</Text>
           </TouchableOpacity>
           {pdbInspect && pdbInspect.detectedSupportedCofactors.length > 0 && (
             <TouchableOpacity testID="docking-toggle-retain-cofactors" style={styles.toggleRow} onPress={() => setRetainCuratedCofactors(v => !v)} activeOpacity={0.8}>
               <View style={[styles.toggleBox, retainCuratedCofactors && { backgroundColor: C.gold, borderColor: C.gold }]}>
-                {retainCuratedCofactors && <Text style={{ color: C.bg, fontSize: 11, fontWeight: '800' }}>✓</Text>}
+                {retainCuratedCofactors && <Text style={{ color: C.onAccent, fontSize: 11, fontWeight: '800' }}>✓</Text>}
               </View>
               <Text style={styles.toggleLabel}>Retain supported cofactors</Text>
             </TouchableOpacity>
@@ -3702,21 +4497,21 @@ function DockingTab() {
             style={[styles.modeBtn, boxMode === 'reference' && styles.modeBtnActive]}
             onPress={() => setBoxMode('reference')}
           >
-            <Text style={[styles.modeBtnText, boxMode === 'reference' && { color: C.bg }]}>Ref. Ligand</Text>
+            <Text style={[styles.modeBtnText, boxMode === 'reference' && { color: C.onAccent }]}>Ref. Ligand</Text>
           </TouchableOpacity>
           <TouchableOpacity
             testID="docking-box-mode-custom"
             style={[styles.modeBtn, boxMode === 'custom' && styles.modeBtnActive]}
             onPress={() => setBoxMode('custom')}
           >
-            <Text style={[styles.modeBtnText, boxMode === 'custom' && { color: C.bg }]}>Custom Box</Text>
+            <Text style={[styles.modeBtnText, boxMode === 'custom' && { color: C.onAccent }]}>Custom Box</Text>
           </TouchableOpacity>
           <TouchableOpacity
             testID="docking-box-mode-receptor-center"
             style={[styles.modeBtn, boxMode === 'receptor_center' && { backgroundColor: C.gold, borderColor: C.gold }]}
             onPress={() => setBoxMode('receptor_center')}
           >
-            <Text style={[styles.modeBtnText, boxMode === 'receptor_center' && { color: C.bg }]}>Receptor Center</Text>
+            <Text style={[styles.modeBtnText, boxMode === 'receptor_center' && { color: C.onAccent }]}>Receptor Center</Text>
           </TouchableOpacity>
         </View>
 
@@ -3743,7 +4538,7 @@ function DockingTab() {
                         onPress={() => setRefLigName(lig.resname)}
                         disabled={preparing || isDockingActive}
                       >
-                        <Text style={[styles.modeBtnText, isSelected && { color: C.bg }, { fontSize: 11 }]}>
+                        <Text style={[styles.modeBtnText, isSelected && { color: C.onAccent }, { fontSize: 11 }]}>
                           {lig.resname} ({lig.chain_id}:{lig.res_seq} · {lig.atom_count} atoms · [{lig.centroid.map(v => v.toFixed(1)).join(', ')}])
                         </Text>
                       </TouchableOpacity>
@@ -3913,7 +4708,7 @@ function DockingTab() {
               onPress={() => toggleViewerMode('orbit')}
               activeOpacity={0.8}
             >
-              <Text style={[styles.modeBtnText, viewerMode === 'orbit' && { color: C.bg }]}>🎥 Camera Orbit</Text>
+              <Text style={[styles.modeBtnText, viewerMode === 'orbit' && { color: C.onAccent }]}>Camera Orbit</Text>
             </TouchableOpacity>
             <TouchableOpacity
               testID="docking-mode-drag"
@@ -3921,7 +4716,7 @@ function DockingTab() {
               onPress={() => toggleViewerMode('drag')}
               activeOpacity={0.8}
             >
-              <Text style={[styles.modeBtnText, viewerMode === 'drag' && { color: C.bg }]}>✋ Drag Ligand</Text>
+              <Text style={[styles.modeBtnText, viewerMode === 'drag' && { color: C.onAccent }]}>Drag Ligand</Text>
             </TouchableOpacity>
           </View>
 
@@ -3982,14 +4777,14 @@ function DockingTab() {
               onPress={saveCurrentManualPose}
               disabled={!scoreResp?.transformed_pdbqt}
             >
-              <Text style={[styles.btnSecondaryText, { color: C.accent }]}>💾 Save Pose</Text>
+              <Text style={[styles.btnSecondaryText, { color: C.accent }]}>Save Pose</Text>
             </TouchableOpacity>
             <TouchableOpacity
               testID="docking-reset-camera-button"
               style={[styles.btnSecondary, { paddingHorizontal: 12, paddingVertical: 9 }]}
               onPress={() => sendViewerCmd({ action: 'RESET_CAMERA' })}
             >
-              <Text style={styles.btnSecondaryText}>🎯</Text>
+              <Text style={styles.btnSecondaryText}>Reset View</Text>
             </TouchableOpacity>
           </View>
         </Card>
@@ -4077,7 +4872,7 @@ function DockingTab() {
               activeOpacity={0.8}
             >
               <Text style={styles.btnPrimaryText}>
-                {optimizing ? 'Optimizing Pose (BFGS)…' : '⚡ Local Optimize Pose'}
+                {optimizing ? 'Optimizing Pose (BFGS)…' : 'Local Optimize Pose'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -4143,7 +4938,7 @@ function DockingTab() {
                 onPress={() => setExhaustiveness(ex)}
                 disabled={isDockingActive}
               >
-                <Text style={[styles.modeBtnText, exhaustiveness === ex && { color: C.bg }]}>Exh {ex}</Text>
+                <Text style={[styles.modeBtnText, exhaustiveness === ex && { color: C.onAccent }]}>Exh {ex}</Text>
               </TouchableOpacity>
             ))}
             {([5, 9] as const).map(np => (
@@ -4154,7 +4949,7 @@ function DockingTab() {
                 onPress={() => setNPoses(np)}
                 disabled={isDockingActive}
               >
-                <Text style={[styles.modeBtnText, nPoses === np && { color: C.bg }]}>{np} Poses</Text>
+                <Text style={[styles.modeBtnText, nPoses === np && { color: C.onAccent }]}>{np} Poses</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -4168,7 +4963,7 @@ function DockingTab() {
               activeOpacity={0.8}
             >
               <Text style={styles.btnPrimaryText}>
-                {isDockingActive ? `Docking (${dockJob?.status})…` : '🚀 Run Automatic Docking'}
+                {isDockingActive ? `Docking (${dockJob?.status})…` : 'Run Automatic Docking'}
               </Text>
             </TouchableOpacity>
             {isDockingActive && (
@@ -4276,6 +5071,7 @@ function findMotif(seq: string, pattern: string, allowMM: boolean): MotifHit[] {
 }
 
 function MotifTab() {
+  const { publishToolContext } = useBioAnalyzerContext();
   const [seq, setSeq] = useState('');
   const [err, setErr] = useState('');
   const [customPattern, setCustomPattern] = useState('');
@@ -4302,7 +5098,26 @@ function MotifTab() {
       setPatternErr('');
     }
     const found = motifs.map(m => ({ ...m, hits: findMotif(s, m.pattern, allowMismatch), rc_hits: findMotif(rcSeq, m.pattern, allowMismatch) })).filter(m => m.hits.length > 0 || m.rc_hits.length > 0);
-    setResults(found); run();
+    setResults(found);
+    const totalHits = found.reduce((acc, m) => acc + m.hits.length + m.rc_hits.length, 0);
+    publishToolContext('motif', {
+      status: 'ready',
+      data: {
+        kind: 'generic',
+        summary: {
+          headline: `${found.length} motif${found.length === 1 ? '' : 's'} (${totalHits} hits)`,
+          seqLength: s.length,
+          matchedMotifs: found.length,
+          totalHits,
+          allowMismatch,
+          topMotif: found[0]?.name ?? null,
+          matchedList: found.slice(0, 6).map(m => `${m.name} (+:${m.hits.length}, -:${m.rc_hits.length})`),
+        },
+        warnings: [],
+        activeError: null,
+      },
+    });
+    run();
   };
 
   const clear = () => { setSeq(''); setCustomPattern(''); setResults(null); setErr(''); setPatternErr(''); };
@@ -4313,12 +5128,23 @@ function MotifTab() {
     return (<ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.monoBox}><Text style={{ fontFamily: 'monospace', fontSize: 12 }}>{seq.slice(0, 300).split('').map((c, i) => (<Text key={i} style={{ color: hitPositions.has(i) ? C.warn : C.accent }}>{c}</Text>))}{seq.length > 300 && <Text style={{ color: C.muted }}>…</Text>}</Text></ScrollView>);
   }
 
-  return (<ScrollView contentContainerStyle={styles.tabContent}>
+  return (<ToolWithInsights testID="motif-insights-panel" insight={buildMotifInsights(results)}>
     <Card>
       <Pill label="MOTIF FINDER" />
       <Text style={styles.cardTitle}>Motif & Pattern Search</Text>
-      <Text style={styles.cardDesc}>Scans for 10 common biological motifs plus any custom IUPAC pattern (R, Y, S, W, K, M, B, D, H, V, N). Searches both + and − strands.</Text>
-      <SeqInput testID="motif-sequence-input" errorTestID="motif-error" value={seq} onChange={v => { setSeq(v); setErr(v && !validate(v) ? 'Only A, T, G, C' : ''); }} error={err} />
+      <Text style={styles.cardDesc}>Scans DNA (A, T, G, C) for 10 common biological motifs plus any custom IUPAC pattern (R, Y, S, W, K, M, B, D, H, V, N). Searches both + and − strands.</Text>
+      <SequenceTypeSelector value="DNA" options={['DNA']} onChange={() => {}} testIDPrefix="motif-seqtype" note="DNA + IUPAC motifs" />
+      <SequenceFileUpload
+        testIDPrefix="motif-upload"
+        allowedTypes={['DNA']}
+        onApplyRecord={({ sequence }) => {
+          setSeq(sequence);
+          setResults(null);
+          setErr(sequence && !validate(sequence) ? 'Only A, T, G, C' : '');
+        }}
+        onClear={clear}
+      />
+      <SeqInput testID="motif-sequence-input" errorTestID="motif-error" seqType="DNA" value={seq} onChange={v => { setSeq(v); setErr(v && !validate(v) ? 'Only A, T, G, C' : ''); }} error={err} />
       <Text style={[styles.inputLabel, { marginTop: 12 }]}>CUSTOM PATTERN (optional)</Text>
       <TextInput testID="motif-pattern-input" value={customPattern} onChangeText={v => { setCustomPattern(v); setPatternErr(''); }}
         placeholder="e.g. ATGCCC or TATAAA…" placeholderTextColor={C.muted} autoCapitalize="characters"
@@ -4326,7 +5152,7 @@ function MotifTab() {
       {patternErr ? <Text testID="motif-pattern-error" style={styles.errorText}>{patternErr}</Text> : null}
       <TouchableOpacity testID="motif-mismatch-toggle" style={styles.toggleRow} onPress={() => setAllowMismatch(!allowMismatch)} activeOpacity={0.8}>
         <View style={[styles.toggleBox, allowMismatch && { backgroundColor: C.accent, borderColor: C.accent }]}>
-          {allowMismatch && <Text style={{ color: C.bg, fontSize: 12, fontWeight: '800' }}>✓</Text>}
+          {allowMismatch && <Text style={{ color: C.onAccent, fontSize: 12, fontWeight: '800' }}>✓</Text>}
         </View>
         <Text style={styles.toggleLabel}>Allow 1 mismatch (fuzzy matching, patterns ≥ 6 bp)</Text>
       </TouchableOpacity>
@@ -4417,7 +5243,7 @@ function MotifTab() {
       </Card>
       {results.length > 0 && cleanSeq(seq).length <= 500 && (<Card><Text style={styles.resultTitle}>Sequence Map (first 300 bp)</Text><Text style={[styles.cardDesc, { marginBottom: 8 }]}>Highlighted positions show + strand motif hits</Text><SeqHighlight seq={cleanSeq(seq)} hits={results.flatMap(r => r.hits)} /></Card>)}
     </Animated.View>)}
-  </ScrollView>);
+  </ToolWithInsights>);
 }
 
 interface PhyloEntry { id: string; sequence: string; }
@@ -4438,16 +5264,28 @@ function hammingDistance(a: string, b: string): number {
   return compared === 0 ? 0 : diff / compared;
 }
 
-function buildUPGMA(entries: PhyloEntry[]): PhyloNode {
+function buildUPGMA(entries: PhyloEntry[], seqType: 'DNA' | 'RNA' | 'Protein' = 'DNA'): PhyloNode {
   if (entries.length === 0) throw new Error('At least 1 sequence required.');
   const ids = new Set<string>();
+  const isValidAligned = (s: string) =>
+    seqType === 'DNA'
+      ? validateAligned(s)
+      : seqType === 'RNA'
+        ? /^[AUGCaugc\-\s]*$/.test(s)
+        : /^[ACDEFGHIKLMNPQRSTVWYacdefghiklmnpqrstvwy\-\s]*$/.test(s);
   const cleaned = entries.map(e => {
     const id = e.id.trim();
     if (!id) throw new Error('Sequence ID cannot be empty.');
     if (ids.has(id)) throw new Error(`Duplicate sequence name: ${id}`);
     ids.add(id);
-    if (!validateAligned(e.sequence)) {
-      throw new Error(`Invalid characters in "${id}": only A, T, G, C, and - gap characters are allowed.`);
+    if (!isValidAligned(e.sequence)) {
+      throw new Error(
+        seqType === 'DNA'
+          ? `Invalid characters in "${id}": only A, T, G, C, and - gap characters are allowed.`
+          : seqType === 'RNA'
+            ? `Invalid characters in "${id}": only A, U, G, C, and - gap characters are allowed.`
+            : `Invalid characters in "${id}": only standard amino acid symbols and - gap characters are allowed.`
+      );
     }
     return { id, sequence: cleanAlignedSeq(e.sequence) };
   });
@@ -4510,6 +5348,8 @@ function renderTreeLines(node: PhyloNode, prefix: string = '', isLast: boolean =
 }
 
 function PhyloTab() {
+  const { publishToolContext } = useBioAnalyzerContext();
+  const [seqType, setSeqType] = useState<SequenceType>('DNA');
   const [entries, setEntries] = useState<PhyloEntry[]>([]);
   const [manual, setManual] = useState('');
   const [manualId, setManualId] = useState('');
@@ -4517,6 +5357,13 @@ function PhyloTab() {
   const [tree, setTree] = useState<PhyloNode | null>(null);
   const [loading, setLoading] = useState(false);
   const { anim, run } = useFade();
+
+  const onSelectType = (next: SequenceType) => {
+    setSeqType(next);
+    setEntries([]);
+    setTree(null);
+    setManualErr(getSequenceValidationError(manual, next, true));
+  };
 
   const pickFasta = async () => {
     try {
@@ -4526,28 +5373,54 @@ function PhyloTab() {
       const allSeqs = parseFasta(content);
       const seqs = allSeqs.length > 0 ? allSeqs : [];
       if (seqs.length < 2) { showAlert('Error', 'Need at least 2 sequences in FASTA file. Found: ' + allSeqs.length); return; }
-      const invalidSeq = seqs.find(s => !validateAligned(s.sequence));
+      const invalidSeq = seqs.find(s => !validateSequenceByType(s.sequence, seqType, true));
       if (invalidSeq) {
-        showAlert('Invalid Sequences', `Sequence "${invalidSeq.id}" contains non-DNA characters. Phylogenetic tree requires aligned DNA (A, T, G, C, -).`);
+        showAlert('Invalid Sequences', `Sequence "${invalidSeq.id}" is invalid for ${seqType}. ${SEQUENCE_TYPE_META[seqType].alignedInvalidError}`);
         return;
       }
-      setEntries(seqs.slice(0, 20).map(s => ({ id: s.id, sequence: cleanAlignedSeq(s.sequence) }))); setTree(null);
+      setEntries(seqs.slice(0, 20).map(s => ({ id: s.id, sequence: cleanSequenceByType(s.sequence, seqType, true) }))); setTree(null);
     } catch { showAlert('Error', 'Could not read file.'); }
   };
   const addManual = () => {
     const id = manualId.trim() || `Seq${entries.length + 1}`;
     const s = manual.trim();
-    if (!s) { setManualErr('Enter an aligned DNA sequence'); return; }
-    if (!validateAligned(s)) { setManualErr('Only A, T, G, C, and - gap characters allowed'); return; }
-    const cleaned = cleanAlignedSeq(s);
+    if (!s) {
+      if (seqType === 'DNA') { setManualErr('Enter an aligned DNA sequence'); } else { setManualErr(`Enter an aligned ${seqType} sequence`); }
+      return;
+    }
+    if (!validateSequenceByType(s, seqType, true)) { setManualErr(SEQUENCE_TYPE_META[seqType].alignedInvalidError); return; }
+    const cleaned = cleanSequenceByType(s, seqType, true);
     if (entries.some(e => e.id === id)) { setManualErr(`Duplicate label "${id}" — use a unique name`); return; }
-    if (entries.length > 0 && cleaned.length !== entries[0].sequence.length) { setManualErr(`Must match aligned length (${entries[0].sequence.length} bp)`); return; }
+    if (entries.length > 0 && cleaned.length !== entries[0].sequence.length) { setManualErr(`Must match aligned length (${entries[0].sequence.length} ${SEQUENCE_TYPE_META[seqType].unit})`); return; }
     setManualErr(''); setEntries(prev => [...prev, { id, sequence: cleaned }]); setManual(''); setManualId(''); setTree(null);
   };
   const buildTree = () => {
     if (entries.length < 2) { showAlert('Error', 'Need at least 2 sequences to build a tree.'); return; }
     setLoading(true);
-    setTimeout(() => { try { const t = buildUPGMA(entries); setTree(t); run(); } catch (e: any) { showAlert('Error', e?.message || 'Could not build tree.'); } setLoading(false); }, 100);
+    setTimeout(() => {
+      try {
+        const t = buildUPGMA(entries, seqType);
+        setTree(t);
+        publishToolContext('phylo', {
+          status: 'ready',
+          data: {
+            kind: 'generic',
+            summary: {
+              headline: `${seqType} UPGMA · ${entries.length} taxa`,
+              seqType,
+              taxaCount: entries.length,
+              alignedLength: entries[0]?.sequence.length ?? 0,
+              taxaIds: entries.slice(0, 10).map(e => e.id),
+              newick: toNewick(t).slice(0, 240),
+            },
+            warnings: [],
+            activeError: null,
+          },
+        });
+        run();
+      } catch (e: any) { showAlert('Error', e?.message || 'Could not build tree.'); }
+      setLoading(false);
+    }, 100);
   };
   const doExport = () => {
     if (!tree) return;
@@ -4579,11 +5452,25 @@ function PhyloTab() {
   }
 
   return (<ScrollView contentContainerStyle={styles.tabContent}>
-    <Card><Pill label="PHYLOGENETIC TREE" /><Text style={styles.cardTitle}>Phylogenetic Tree Builder</Text><Text style={styles.cardDesc}>Build a UPGMA tree using Hamming distance on pre-aligned, equal-length DNA sequences (A, T, G, C, -). Assumes an ultrametric / equal-rate evolutionary model (min 2, max 20).</Text>
-      <Btn testID="phylo-upload-button" title="📂 Upload FASTA File" onPress={pickFasta} color={C.surface2} />
-      <Text style={[styles.inputLabel, { marginTop: 16 }]}>OR ADD SEQUENCES MANUALLY</Text>
+    <Card><Pill label="PHYLOGENETIC TREE" /><Text style={styles.cardTitle}>Phylogenetic Tree Builder</Text><Text style={styles.cardDesc}>Build a UPGMA tree using Hamming distance on pre-aligned, equal-length {seqType} sequences ({SEQUENCE_TYPE_META[seqType].allowedChars}, -). Assumes an ultrametric / equal-rate evolutionary model (min 2, max 20).</Text>
+      <SequenceTypeSelector value={seqType} options={['DNA', 'RNA', 'Protein']} onChange={onSelectType} testIDPrefix="phylo-seqtype" />
+      <Btn testID="phylo-upload-button" title="Upload FASTA File" onPress={pickFasta} color={C.surface2} />
+      <Text style={[styles.inputLabel, { marginTop: 16 }]}>OR ADD SEQUENCES MANUALLY / FROM SINGLE FILE</Text>
+      <SequenceFileUpload
+        testIDPrefix="phylo-single-upload"
+        label="Upload Sequence File"
+        allowedTypes={['DNA', 'RNA', 'Protein']}
+        allowGaps
+        onApplyRecord={({ sequence, detectedType, recordId }) => {
+          setSeqType(detectedType);
+          setManualId((prev) => prev || recordId);
+          setManual(sequence);
+          setManualErr(getSequenceValidationError(sequence, detectedType, true));
+        }}
+        onClear={() => { setManual(''); setManualErr(''); }}
+      />
       <TextInput testID="phylo-label-input" value={manualId} onChangeText={setManualId} placeholder="Sequence label (e.g. Species_A)" placeholderTextColor={C.muted} style={[styles.input, { minHeight: 44, marginBottom: 8 }]} />
-      <TextInput testID="phylo-sequence-input" value={manual} onChangeText={v => { setManual(v); setManualErr(''); }} placeholder="ATGCGCATTAGC…" placeholderTextColor={C.muted} autoCapitalize="characters" multiline style={[styles.input, manualErr ? styles.inputError : null]} />
+      <TextInput testID="phylo-sequence-input" value={manual} onChangeText={v => { setManual(v); setManualErr(getSequenceValidationError(v, seqType, true)); }} placeholder={SEQUENCE_TYPE_META[seqType].alignedPlaceholder} placeholderTextColor={C.muted} autoCapitalize="characters" multiline style={[styles.input, manualErr ? styles.inputError : null]} />
       {manualErr ? <Text testID="phylo-error" style={styles.errorText}>{manualErr}</Text> : null}
       <View style={[styles.btnRow, { marginTop: 10 }]}><Btn testID="phylo-add-button" title="Add Sequence" onPress={addManual} color={C.surface2} />{entries.length > 0 && <TouchableOpacity testID="phylo-clear-button" style={styles.btnSecondary} onPress={() => { setEntries([]); setTree(null); }} activeOpacity={0.8}><Text style={styles.btnSecondaryText}>Clear All</Text></TouchableOpacity>}</View>
     </Card>
@@ -4619,33 +5506,49 @@ export default function App() {
 }
 
 function HomeScreen() {
-  const [tab, setTab] = useState<ToolKey>('gc');
+  const { width } = useWindowDimensions();
+  const { user } = useAuth();
+  const isDesktop = width >= 960;
+  const [tab, setTab] = useState<ToolKey | 'dashboard'>('dashboard');
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const allAdvanced = ADVANCED_TABS.map(t => t.key);
   const activeAdvanced = ADVANCED_TABS.find(t => t.key === tab);
+  const contextTab: ToolKey = tab === 'dashboard' ? 'gc' : tab;
+  const coreSeqTabs = TABS.filter(t => !['mutant', 'dock'].includes(t.key));
+  const structTabs = [...TABS.filter(t => ['mutant', 'dock'].includes(t.key)), ...ADVANCED_TABS];
 
   return (
-    <BioAnalyzerContextProvider activeTab={tab}>
+    <BioAnalyzerContextProvider activeTab={contextTab}>
       <View style={styles.root}>
       <View style={styles.header}>
         <View style={styles.logoRow}>
-          <View style={styles.logoIcon}><Text style={styles.logoGlyph}>⬡</Text></View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.logoText}>BioAnalyzer</Text>
-            <Text style={styles.tagline}>DNA · FASTA · MOTIF · PHYLO · 3D STRUCTURE</Text>
-          </View>
+          <TouchableOpacity
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}
+            onPress={() => { setTab('dashboard'); setDropdownOpen(false); }}
+            activeOpacity={0.85}
+          >
+            <View style={styles.logoIcon}><LucideIcon name="dna" size={18} color={C.onNavy} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.logoText}>BioAnalyzer</Text>
+              <Text style={styles.tagline} numberOfLines={1}>SCIENTIFIC BIOINFORMATICS &amp; STRUCTURAL WORKBENCH</Text>
+            </View>
+          </TouchableOpacity>
+          {isDesktop && user?.email && (
+            <View style={styles.userPill}>
+              <LucideIcon name="user" size={13} color={C.navyMuted} />
+              <Text style={styles.userPillTxt} numberOfLines={1}>{user.email}</Text>
+            </View>
+          )}
           {/* Advanced Tools Dropdown Button */}
           <TouchableOpacity
             testID="nav-advanced-button"
             style={[styles.advBtn, activeAdvanced && { backgroundColor: C.accent, borderColor: C.accent }]}
             onPress={() => setDropdownOpen(o => !o)}
             activeOpacity={0.8}>
-            <Text style={[styles.advBtnTxt, activeAdvanced && { color: C.bg }]}>
-              {activeAdvanced ? activeAdvanced.icon + ' ' + activeAdvanced.label : '⚗ Advanced'}
+            <LucideIcon name={activeAdvanced ? activeAdvanced.lucideIcon : 'layers'} size={14} color={activeAdvanced ? C.onAccent : C.navyText} />
+            <Text style={[styles.advBtnTxt, activeAdvanced && { color: C.onAccent }]}>
+              {activeAdvanced ? activeAdvanced.label : 'Advanced'}
             </Text>
-            <Text style={[styles.advBtnArrow, activeAdvanced && { color: C.bg }]}>
-              {dropdownOpen ? '▲' : '▼'}
-            </Text>
+            <LucideIcon name={dropdownOpen ? 'chevronUp' : 'chevronDown'} size={13} color={activeAdvanced ? C.onAccent : C.navyMuted} />
           </TouchableOpacity>
           <SignOutButton />
         </View>
@@ -4654,21 +5557,23 @@ function HomeScreen() {
       {/* Dropdown Menu */}
       {dropdownOpen && (
         <View testID="nav-advanced-menu" style={styles.dropdown}>
-          <Text style={styles.dropdownTitle}>ADVANCED TOOLS</Text>
-          {ADVANCED_TABS.map(t => (
-            <TouchableOpacity key={t.key}
-              testID={t.testID}
-              style={[styles.dropdownItem, tab === t.key && styles.dropdownItemActive]}
-              onPress={() => { setTab(t.key as ToolKey); setDropdownOpen(false); }}
-              activeOpacity={0.8}>
-              <Text style={styles.dropdownIcon}>{t.icon}</Text>
-              <Text style={[styles.dropdownLabel, tab === t.key && { color: C.accent }]}>{t.label}</Text>
-              {tab === t.key && <Text style={{ color: C.accent, fontSize: 12 }}>✓</Text>}
+          <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
+            <Text style={styles.dropdownTitle}>ADVANCED TOOLS</Text>
+            {ADVANCED_TABS.map(t => (
+              <TouchableOpacity key={t.key}
+                testID={t.testID}
+                style={[styles.dropdownItem, tab === t.key && styles.dropdownItemActive]}
+                onPress={() => { setTab(t.key as ToolKey); setDropdownOpen(false); }}
+                activeOpacity={0.8}>
+                <LucideIcon name={t.lucideIcon} size={16} color={tab === t.key ? C.accent : C.muted} />
+                <Text style={[styles.dropdownLabel, tab === t.key && { color: C.accent }]}>{t.label}</Text>
+                {tab === t.key && <LucideIcon name="check" size={14} color={C.accent} />}
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity testID="nav-advanced-close" onPress={() => setDropdownOpen(false)} style={styles.dropdownClose}>
+              <Text style={styles.dropdownCloseTxt}>Close</Text>
             </TouchableOpacity>
-          ))}
-          <TouchableOpacity testID="nav-advanced-close" onPress={() => setDropdownOpen(false)} style={styles.dropdownClose}>
-            <Text style={styles.dropdownCloseTxt}>Close ✕</Text>
-          </TouchableOpacity>
+          </ScrollView>
         </View>
       )}
 
@@ -4678,25 +5583,97 @@ function HomeScreen() {
           onPress={() => setDropdownOpen(false)} activeOpacity={1} />
       )}
 
-      <ScrollView testID="nav-tab-bar" horizontal showsHorizontalScrollIndicator={false} style={styles.tabBarScroll} contentContainerStyle={styles.tabBarContent}>
-        {TABS.map(t => { const active = tab === t.key; return (<TouchableOpacity key={t.key} testID={t.testID} style={[styles.tabBtn, active && styles.tabBtnActive]} onPress={() => { setTab(t.key as ToolKey); setDropdownOpen(false); }} activeOpacity={0.7}><Text style={[styles.tabIcon, active && styles.tabIconActive]}>{t.icon}</Text><Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{t.label}</Text></TouchableOpacity>); })}
-      </ScrollView>
-      <View style={{ flex: 1 }}>
-        {tab === 'gc' && <GCTab />}
-        {tab === 'rc' && <RCTab />}
-        {tab === 'trans' && <TranslateTab />}
-        {tab === 'align' && <AlignTab />}
-        {tab === 're' && <RETab />}
-        {tab === 'orf' && <ORFTab />}
-        {tab === 'primer' && <PrimerTab />}
-        {tab === 'codon' && <CodonTab />}
-        {tab === 'mw' && <MWTab />}
-        {tab === 'fasta' && <FastaTab />}
-        {tab === 'pdb' && <PDBTab />}
-        {tab === 'motif' && <MotifTab />}
-        {tab === 'phylo' && <PhyloTab />}
-        {tab === 'mutant' && <MutantViewerTab />}
-        {tab === 'dock' && <DockingTab />}
+      {!isDesktop && (
+        <ScrollView testID="nav-tab-bar" horizontal showsHorizontalScrollIndicator={false} style={styles.tabBarScroll} contentContainerStyle={styles.tabBarContent}>
+          <TouchableOpacity
+            testID="nav-dashboard"
+            style={[styles.tabBtn, tab === 'dashboard' && styles.tabBtnActive]}
+            onPress={() => { setTab('dashboard'); setDropdownOpen(false); }}
+            activeOpacity={0.7}
+          >
+            <LucideIcon name="dashboard" size={14} color={tab === 'dashboard' ? C.accent : C.muted} />
+            <Text style={[styles.tabLabel, tab === 'dashboard' && styles.tabLabelActive]}>Home</Text>
+          </TouchableOpacity>
+          {TABS.map(t => {
+            const active = tab === t.key;
+            return (
+              <TouchableOpacity key={t.key} testID={t.testID} style={[styles.tabBtn, active && styles.tabBtnActive]} onPress={() => { setTab(t.key as ToolKey); setDropdownOpen(false); }} activeOpacity={0.7}>
+                <LucideIcon name={t.lucideIcon} size={14} color={active ? C.accent : C.muted} />
+                <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{t.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      )}
+
+      <View style={[styles.workspaceBody, isDesktop && styles.workspaceBodyDesktop]}>
+        {isDesktop && (
+          <ScrollView testID="nav-tab-bar" style={styles.sidebar} contentContainerStyle={styles.sidebarContent} showsVerticalScrollIndicator={false}>
+            <Text style={styles.sidebarSection}>OVERVIEW</Text>
+            <TouchableOpacity
+              testID="nav-dashboard"
+              style={[styles.sidebarItem, tab === 'dashboard' && styles.sidebarItemActive]}
+              onPress={() => { setTab('dashboard'); setDropdownOpen(false); }}
+              activeOpacity={0.75}
+            >
+              <LucideIcon name="dashboard" size={16} color={tab === 'dashboard' ? C.accent : C.navyMuted} />
+              <Text style={[styles.sidebarLabel, tab === 'dashboard' && styles.sidebarLabelActive]}>Dashboard</Text>
+            </TouchableOpacity>
+
+            <Text style={[styles.sidebarSection, { marginTop: 14 }]}>CORE SEQUENCE</Text>
+            {coreSeqTabs.map(t => {
+              const active = tab === t.key;
+              return (
+                <TouchableOpacity
+                  key={t.key}
+                  testID={t.testID}
+                  style={[styles.sidebarItem, active && styles.sidebarItemActive]}
+                  onPress={() => { setTab(t.key as ToolKey); setDropdownOpen(false); }}
+                  activeOpacity={0.75}
+                >
+                  <LucideIcon name={t.lucideIcon} size={16} color={active ? C.accent : C.navyMuted} />
+                  <Text style={[styles.sidebarLabel, active && styles.sidebarLabelActive]}>{t.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+
+            <Text style={[styles.sidebarSection, { marginTop: 14 }]}>STRUCTURE &amp; DISCOVERY</Text>
+            {structTabs.map(t => {
+              const active = tab === t.key;
+              const isAdv = ADVANCED_TABS.some(a => a.key === t.key);
+              return (
+                <TouchableOpacity
+                  key={t.key}
+                  testID={isAdv ? `sidebar-${t.testID}` : t.testID}
+                  style={[styles.sidebarItem, active && styles.sidebarItemActive]}
+                  onPress={() => { setTab(t.key as ToolKey); setDropdownOpen(false); }}
+                  activeOpacity={0.75}
+                >
+                  <LucideIcon name={t.lucideIcon} size={16} color={active ? C.accent2 : C.navyMuted} />
+                  <Text style={[styles.sidebarLabel, active && styles.sidebarLabelActive]}>{t.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {tab === 'dashboard' && <DashboardView onSelectTool={(k) => { setTab(k); setDropdownOpen(false); }} />}
+          {tab === 'gc' && <GCTab />}
+          {tab === 'rc' && <RCTab />}
+          {tab === 'trans' && <TranslateTab />}
+          {tab === 'align' && <AlignTab />}
+          {tab === 're' && <RETab />}
+          {tab === 'orf' && <ORFTab />}
+          {tab === 'primer' && <PrimerTab />}
+          {tab === 'codon' && <CodonTab />}
+          {tab === 'mw' && <MWTab />}
+          {tab === 'fasta' && <FastaTab />}
+          {tab === 'pdb' && <PDBTab />}
+          {tab === 'motif' && <MotifTab />}
+          {tab === 'phylo' && <PhyloTab />}
+          {tab === 'mutant' && <MutantViewerTab />}
+          {tab === 'dock' && <DockingTab />}
+        </View>
       </View>
       <AIAssistant />
     </View>
@@ -4708,208 +5685,292 @@ function HomeScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
-  header: { paddingTop: 56, paddingHorizontal: 20, paddingBottom: 10 },
-  logoRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  logoIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: C.accentDim, borderWidth: 1, borderColor: C.accent, justifyContent: 'center', alignItems: 'center' },
-  logoGlyph: { fontSize: 18, color: C.accent },
-  logoText: { fontSize: 21, fontWeight: '700', color: C.white, letterSpacing: 0.8 },
-  tagline: { fontSize: 9, color: C.muted, letterSpacing: 1.5 },
+  workspaceBody: { flex: 1 },
+  workspaceBodyDesktop: { flexDirection: 'row' },
+  sidebar: { width: 244, flexGrow: 0, backgroundColor: C.navy, borderRightWidth: 1, borderRightColor: C.navyBorder },
+  sidebarContent: { paddingVertical: 16, paddingHorizontal: 12, paddingBottom: 32, gap: 2 },
+  sidebarSection: { fontSize: 10, color: C.navyMuted, fontWeight: '700', letterSpacing: 1.0, paddingHorizontal: 10, paddingBottom: 6 },
+  sidebarItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 9, borderRadius: 6, borderLeftWidth: 3, borderLeftColor: 'transparent' },
+  sidebarItemActive: { backgroundColor: C.navySurface, borderLeftColor: C.accent },
+  sidebarIcon: { fontSize: 14, color: C.navyMuted, width: 18, textAlign: 'center' },
+  sidebarIconActive: { color: C.accent },
+  sidebarLabel: { fontSize: 13, color: C.navyText, fontWeight: '500' },
+  sidebarLabelActive: { color: C.onNavy, fontWeight: '700' },
+  chatSheetDesktop: {
+    width: 400,
+    maxWidth: 400,
+    height: 560,
+    maxHeight: Platform.OS === 'web' ? ('calc(100vh - 100px)' as any) : '82%',
+    alignSelf: 'flex-end',
+    marginRight: 24,
+    marginBottom: 24,
+  },
+  chatSheetTablet: {
+    width: 380,
+    maxWidth: '92%',
+    height: 520,
+    maxHeight: Platform.OS === 'web' ? ('calc(100vh - 100px)' as any) : '82%',
+    alignSelf: 'flex-end',
+    marginRight: 16,
+    marginBottom: 20,
+  },
+  chatSheetMobile: {
+    width: '94%',
+    maxWidth: 420,
+    height: '78%',
+    maxHeight: Platform.OS === 'web' ? ('calc(100vh - 48px)' as any) : '85%',
+    alignSelf: 'center',
+    marginBottom: 16,
+  },
+  header: {
+    paddingTop: Platform.OS === 'web' ? 12 : 50,
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+    backgroundColor: C.navy,
+    borderBottomWidth: 1,
+    borderBottomColor: C.navyBorder,
+  },
+  logoRow: { flexDirection: 'row', alignItems: 'center', gap: 10, width: '100%', maxWidth: 1280, alignSelf: 'center' },
+  logoIcon: { width: 34, height: 34, borderRadius: 8, backgroundColor: C.navySurface, borderWidth: 1, borderColor: C.navyBorder, justifyContent: 'center', alignItems: 'center' },
+  logoGlyph: { fontSize: 16, color: C.onNavy },
+  logoText: { fontSize: 17, fontWeight: '700', color: C.onNavy, letterSpacing: 0.2 },
+  tagline: { fontSize: 10, color: C.navyMuted, letterSpacing: 0.7 },
+  userPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.navySurface, borderWidth: 1, borderColor: C.navyBorder, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 6, maxWidth: 220 },
+  userPillTxt: { fontSize: 11, color: C.navyText, fontWeight: '500' },
   tabBarScroll: { backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.border, flexGrow: 0 },
-  tabBarContent: { paddingHorizontal: 4 },
-  tabBtn: { alignItems: 'center', paddingVertical: 10, paddingHorizontal: 12, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  tabBarContent: { paddingHorizontal: 12, flexGrow: 1, justifyContent: Platform.OS === 'web' ? 'center' : 'flex-start', gap: 2 },
+  tabBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 11, paddingHorizontal: 12, borderBottomWidth: 2, borderBottomColor: 'transparent', minHeight: 44 },
   tabBtnActive: { borderBottomColor: C.accent },
-  tabIcon: { fontSize: 13, color: C.muted, marginBottom: 2 },
+  tabIcon: { fontSize: 13, color: C.muted },
   tabIconActive: { color: C.accent },
-  tabLabel: { fontSize: 9, color: C.muted, fontWeight: '600', letterSpacing: 0.5 },
-  tabLabelActive: { color: C.accent },
-  tabContent: { padding: 16, paddingBottom: 100, gap: 16 },
-  card: { backgroundColor: C.surface, borderRadius: 16, borderWidth: 1, borderColor: C.border, padding: 18 },
-  pill: { alignSelf: 'flex-start', backgroundColor: C.accentDim, borderWidth: 1, borderColor: C.accent, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 10 },
-  pillText: { fontSize: 9, color: C.accent, fontWeight: '700', letterSpacing: 2 },
-  cardTitle: { fontSize: 19, fontWeight: '700', color: C.white, marginBottom: 5 },
-  cardDesc: { fontSize: 12, color: C.text, lineHeight: 19, marginBottom: 16, opacity: 0.7 },
-  inputLabel: { fontSize: 10, color: C.muted, fontWeight: '600', letterSpacing: 1.5, marginBottom: 5 },
-  input: { backgroundColor: '#030f1a', borderWidth: 1, borderColor: C.border, borderRadius: 10, padding: 12, color: C.accent, fontSize: 14, fontFamily: 'monospace', minHeight: 72, textAlignVertical: 'top' },
+  tabLabel: { fontSize: 12, color: C.muted, fontWeight: '600', letterSpacing: 0.1 },
+  tabLabelActive: { color: C.white, fontWeight: '700' },
+  tabContent: { padding: 18, paddingBottom: 96, gap: 16, width: '100%', maxWidth: 1240, alignSelf: 'center' },
+  toolSplitDesktop: { flexDirection: 'row', alignItems: 'flex-start', gap: 16, width: '100%' },
+  toolSplitMobile: { gap: 16, width: '100%' },
+  toolMainCol: { flex: 1, minWidth: 0, gap: 16 },
+  card: { backgroundColor: C.surface, borderRadius: 8, borderWidth: 1, borderColor: C.border, padding: 18 },
+  pill: { alignSelf: 'flex-start', backgroundColor: C.surface2, borderWidth: 1, borderColor: C.borderBright, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 10 },
+  pillText: { fontSize: 10, color: C.accent, fontWeight: '700', letterSpacing: 0.8 },
+  cardTitle: { fontSize: 17, fontWeight: '700', color: C.white, marginBottom: 5 },
+  cardDesc: { fontSize: 13, color: C.muted, lineHeight: 19, marginBottom: 14 },
+  inputLabel: { fontSize: 11, color: C.muted, fontWeight: '600', letterSpacing: 0.6, marginBottom: 6 },
+  input: { backgroundColor: C.inputBg, borderWidth: 1, borderColor: C.border, borderRadius: 6, padding: 12, color: C.white, fontSize: 13, fontFamily: 'monospace', minHeight: 72, textAlignVertical: 'top' },
   inputError: { borderColor: C.warn },
-  errorText: { color: C.warn, fontSize: 11, marginTop: 5 },
+  errorText: { color: C.warn, fontSize: 12, marginTop: 5 },
   btnRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  btnPrimary: { flex: 1, backgroundColor: C.accent, borderRadius: 10, paddingVertical: 13, alignItems: 'center' },
-  btnPrimaryText: { color: '#020b12', fontWeight: '800', fontSize: 14, letterSpacing: 0.5 },
-  btnSecondary: { paddingHorizontal: 18, borderRadius: 10, borderWidth: 1, borderColor: C.border, justifyContent: 'center' },
-  btnSecondaryText: { color: C.muted, fontWeight: '600', fontSize: 13 },
-  exportBtn: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: C.borderBright, borderRadius: 10, paddingVertical: 10, backgroundColor: C.surface2 },
-  exportBtnText: { color: C.accent2, fontWeight: '700', fontSize: 13, letterSpacing: 0.5 },
+  btnPrimary: { flex: 1, backgroundColor: C.accent, borderRadius: 6, paddingVertical: 11, alignItems: 'center' },
+  btnPrimaryText: { color: C.onAccent, fontWeight: '700', fontSize: 13, letterSpacing: 0.2 },
+  btnSecondary: { paddingHorizontal: 16, borderRadius: 6, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface2, justifyContent: 'center' },
+  btnSecondaryText: { color: C.text, fontWeight: '600', fontSize: 13 },
+  exportBtn: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: C.borderBright, borderRadius: 6, paddingVertical: 9, paddingHorizontal: 14, backgroundColor: C.surface2 },
+  exportBtnText: { color: C.text, fontWeight: '600', fontSize: 12, letterSpacing: 0.2 },
   resultHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  resultTitle: { fontSize: 16, fontWeight: '700', color: C.white },
-  badge: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  badgeText: { fontSize: 10, fontWeight: '700', letterSpacing: 1 },
-  sectionTitle: { fontSize: 11, color: C.muted, letterSpacing: 1.5, marginBottom: 9 },
-  statsRow: { flexDirection: 'row', gap: 8, marginBottom: 18 },
-  statCard: { flex: 1, borderWidth: 1, borderRadius: 10, backgroundColor: '#030f1a', padding: 11, alignItems: 'center' },
-  statValue: { fontSize: 16, fontWeight: '800' },
-  statLabel: { fontSize: 9, color: C.muted, marginTop: 3, letterSpacing: 1 },
-  barLabel: { fontSize: 9, color: C.muted, textAlign: 'center', marginBottom: 7, letterSpacing: 1 },
-  barTrack: { height: 11, backgroundColor: C.atBar + '55', borderRadius: 6, overflow: 'hidden', position: 'relative' },
-  barFill: { height: '100%', backgroundColor: C.gcBar, borderRadius: 6 },
-  barDivider: { position: 'absolute', top: 0, bottom: 0, width: 1.5, backgroundColor: '#ffffff33' },
-  barLegend: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 5, marginBottom: 18 },
+  resultTitle: { fontSize: 15, fontWeight: '700', color: C.white },
+  badge: { borderWidth: 1, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 3 },
+  badgeText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
+  sectionTitle: { fontSize: 11, color: C.muted, fontWeight: '700', letterSpacing: 0.8, marginBottom: 9 },
+  statsRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+  statCard: { flex: 1, borderWidth: 1, borderRadius: 6, backgroundColor: C.inputBg, padding: 12, alignItems: 'center' },
+  statValue: { fontSize: 17, fontWeight: '700' },
+  statLabel: { fontSize: 10, color: C.muted, marginTop: 3, letterSpacing: 0.5 },
+  barLabel: { fontSize: 10, color: C.muted, textAlign: 'center', marginBottom: 7, letterSpacing: 0.5 },
+  barTrack: { height: 10, backgroundColor: C.atBar, borderRadius: 4, overflow: 'hidden', position: 'relative' },
+  barFill: { height: '100%', backgroundColor: C.gcBar, borderRadius: 4 },
+  barDivider: { position: 'absolute', top: 0, bottom: 0, width: 1.5, backgroundColor: '#ffffff55' },
+  barLegend: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 5, marginBottom: 16 },
   barLegendText: { fontSize: 11, fontWeight: '700' },
-  barCutoff: { fontSize: 9, color: '#ffffff33' },
-  baseRow: { flexDirection: 'row', gap: 7, marginBottom: 18 },
-  baseTag: { flex: 1, borderWidth: 1, borderRadius: 8, backgroundColor: '#030f1a', padding: 9, alignItems: 'center', gap: 3 },
+  barCutoff: { fontSize: 10, color: C.muted },
+  baseRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  baseTag: { flex: 1, borderWidth: 1, borderRadius: 6, backgroundColor: C.inputBg, padding: 10, alignItems: 'center', gap: 3 },
   baseDot: { width: 7, height: 7, borderRadius: 4 },
-  baseLabel: { fontSize: 15, fontWeight: '800' },
+  baseLabel: { fontSize: 14, fontWeight: '700' },
   baseCount: { fontSize: 12, color: C.white, fontWeight: '600' },
-  basePct: { fontSize: 9, color: C.muted },
-  tmCard: { backgroundColor: '#030f1a', borderWidth: 1, borderColor: C.border + '88', borderRadius: 10, padding: 13, alignItems: 'center' },
-  tmLabel: { fontSize: 10, color: C.muted, letterSpacing: 1, marginBottom: 5 },
-  tmValue: { fontSize: 26, fontWeight: '800', color: C.purple },
-  tmNote: { fontSize: 9, color: C.muted, marginTop: 3 },
-  monoBox: { backgroundColor: '#030f1a', borderRadius: 8, borderWidth: 1, borderColor: C.border, padding: 12 },
-  monoLabel: { fontSize: 9, fontWeight: '700', letterSpacing: 1.5, marginBottom: 6 },
-  monoSeq: { fontFamily: 'monospace', fontSize: 14, letterSpacing: 1 },
+  basePct: { fontSize: 10, color: C.muted },
+  tmCard: { backgroundColor: C.inputBg, borderWidth: 1, borderColor: C.border, borderRadius: 6, padding: 14, alignItems: 'center' },
+  tmLabel: { fontSize: 11, color: C.muted, letterSpacing: 0.5, marginBottom: 5 },
+  tmValue: { fontSize: 24, fontWeight: '700', color: C.white },
+  tmNote: { fontSize: 11, color: C.muted, marginTop: 4 },
+  monoBox: { backgroundColor: C.inputBg, borderRadius: 6, borderWidth: 1, borderColor: C.border, padding: 12 },
+  monoLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.8, marginBottom: 6 },
+  monoSeq: { fontFamily: 'monospace', fontSize: 13, letterSpacing: 0.6 },
   codonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
-  codonCell: { borderWidth: 1, borderRadius: 7, padding: 8, alignItems: 'center', minWidth: 56 },
+  codonCell: { borderWidth: 1, borderRadius: 5, padding: 8, alignItems: 'center', minWidth: 56 },
   codonText: { fontFamily: 'monospace', fontSize: 11, color: C.muted },
   codonAA: { fontSize: 11, fontWeight: '700', marginTop: 2 },
-  alignBox: { backgroundColor: '#030f1a', borderRadius: 8, borderWidth: 1, borderColor: C.border, padding: 12, marginVertical: 12 },
-  alignSeq: { fontFamily: 'monospace', fontSize: 13, letterSpacing: 1 },
-  alignMid: { fontFamily: 'monospace', fontSize: 13, letterSpacing: 1, color: C.green },
+  alignBox: { backgroundColor: C.inputBg, borderRadius: 6, borderWidth: 1, borderColor: C.border, padding: 12, marginVertical: 12 },
+  alignSeq: { fontFamily: 'monospace', fontSize: 13, letterSpacing: 0.8 },
+  alignMid: { fontFamily: 'monospace', fontSize: 13, letterSpacing: 0.8, color: C.green },
   legendRow: { flexDirection: 'row', gap: 16 },
   legendItem: { fontSize: 11, color: C.muted },
   enzymeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: C.border, paddingVertical: 11 },
   enzymeName: { fontSize: 14, fontWeight: '700', color: C.white },
-  enzymeSite: { fontFamily: 'monospace', fontSize: 11, color: C.accent, marginTop: 2 },
-  enzymeCount: { fontSize: 18, fontWeight: '800', color: C.accent },
-  enzymePos: { fontSize: 10, color: C.muted, marginTop: 2 },
+  enzymeSite: { fontFamily: 'monospace', fontSize: 12, color: C.accent, marginTop: 2 },
+  enzymeCount: { fontSize: 16, fontWeight: '700', color: C.white },
+  enzymePos: { fontSize: 11, color: C.muted, marginTop: 2 },
   orfRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: C.border, paddingVertical: 11 },
   orfLeft: { gap: 5 },
   orfRight: { alignItems: 'flex-end' },
-  frameTag: { borderWidth: 1, borderRadius: 5, paddingHorizontal: 7, paddingVertical: 2, alignSelf: 'flex-start' },
-  frameTagText: { fontSize: 10, fontWeight: '700', letterSpacing: 1 },
-  orfPos: { fontSize: 11, color: C.muted },
-  orfLen: { fontSize: 16, fontWeight: '800', color: C.white },
-  orfAA: { fontSize: 10, color: C.muted, marginTop: 1 },
-  primerCard: { borderWidth: 1, borderRadius: 10, backgroundColor: '#030f1a', padding: 13 },
+  frameTag: { borderWidth: 1, borderRadius: 4, paddingHorizontal: 7, paddingVertical: 2, alignSelf: 'flex-start' },
+  frameTagText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
+  orfPos: { fontSize: 12, color: C.muted },
+  orfLen: { fontSize: 15, fontWeight: '700', color: C.white },
+  orfAA: { fontSize: 11, color: C.muted, marginTop: 1 },
+  primerCard: { borderWidth: 1, borderRadius: 6, backgroundColor: C.inputBg, padding: 13 },
   primerHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 },
-  primerLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 1 },
-  warnTag: { backgroundColor: '#ff6b6b22', borderWidth: 1, borderColor: C.warn, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 },
-  warnTagText: { fontSize: 9, color: C.warn, fontWeight: '700' },
+  primerLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
+  warnTag: { backgroundColor: C.warnDim, borderWidth: 1, borderColor: C.warn, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
+  warnTagText: { fontSize: 10, color: C.warn, fontWeight: '700' },
   primerStats: { flexDirection: 'row', gap: 14, marginTop: 8 },
   primerStat: { fontSize: 11, color: C.muted },
   ampLen: { fontSize: 12, color: C.muted },
-  codonTableHeader: { flexDirection: 'row', paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: C.border, marginBottom: 2 },
-  codonTH: { fontSize: 9, color: C.muted, fontWeight: '700', letterSpacing: 1 },
-  codonTableRow: { flexDirection: 'row', paddingVertical: 6, paddingHorizontal: 4, borderRadius: 4 },
+  codonTableHeader: { flexDirection: 'row', paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: C.border, marginBottom: 2 },
+  codonTH: { fontSize: 10, color: C.muted, fontWeight: '700', letterSpacing: 0.6 },
+  codonTableRow: { flexDirection: 'row', paddingVertical: 7, paddingHorizontal: 6, borderRadius: 4 },
   codonTD: { fontSize: 12, color: C.text },
-  mwDetail: { backgroundColor: '#030f1a', borderRadius: 10, borderWidth: 1, borderColor: C.border, padding: 12, marginBottom: 12, gap: 8 },
+  mwDetail: { backgroundColor: C.inputBg, borderRadius: 6, borderWidth: 1, borderColor: C.border, padding: 12, marginBottom: 12, gap: 8 },
   mwRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  mwBase: { fontSize: 14, fontWeight: '800', width: 16 },
+  mwBase: { fontSize: 14, fontWeight: '700', width: 16 },
   mwCount: { flex: 1, fontSize: 12, color: C.muted },
   mwMass: { fontSize: 12, color: C.white, fontWeight: '600' },
-  uploadBox: { borderWidth: 2, borderColor: C.border, borderStyle: 'dashed', borderRadius: 12, padding: 28, alignItems: 'center', marginBottom: 4, backgroundColor: '#030f1a' },
-  uploadIcon: { fontSize: 36, marginBottom: 8 },
-  uploadText: { fontSize: 14, color: C.accent, fontWeight: '600', marginBottom: 4, textAlign: 'center' },
+  uploadBox: { borderWidth: 1, borderColor: C.borderBright, borderStyle: 'dashed', borderRadius: 6, padding: 24, alignItems: 'center', marginBottom: 4, backgroundColor: C.inputBg },
+  uploadIconBox: { width: 44, height: 44, borderRadius: 10, backgroundColor: C.accentDim, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  uploadText: { fontSize: 14, color: C.white, fontWeight: '600', marginBottom: 4, textAlign: 'center' },
   uploadSub: { fontSize: 11, color: C.muted },
-  fastaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: C.border, paddingVertical: 10, borderWidth: 1, borderColor: 'transparent', borderRadius: 8, paddingHorizontal: 6, marginBottom: 2 },
+  fastaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: C.border, paddingVertical: 10, borderWidth: 1, borderColor: 'transparent', borderRadius: 6, paddingHorizontal: 8, marginBottom: 2 },
   fastaLeft: { flex: 1, gap: 3 }, fastaRight: { alignItems: 'flex-end', minWidth: 60 },
   fastaId: { fontSize: 13, fontWeight: '700', color: C.white },
   fastaDesc: { fontSize: 11, color: C.muted },
-  fastaLen: { fontSize: 15, fontWeight: '800', color: C.accent },
-  fastaLenUnit: { fontSize: 9, color: C.muted },
-  fastaGC: { fontSize: 10, color: C.gold, marginTop: 2 },
-  typeBadge: { borderWidth: 1, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, alignSelf: 'flex-start' },
-  typeBadgeText: { fontSize: 9, fontWeight: '700', letterSpacing: 1 },
-  modeBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: C.border, alignItems: 'center' },
+  fastaLen: { fontSize: 14, fontWeight: '700', color: C.accent },
+  fastaLenUnit: { fontSize: 10, color: C.muted },
+  fastaGC: { fontSize: 11, color: C.gold, marginTop: 2 },
+  typeBadge: { borderWidth: 1, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, alignSelf: 'flex-start' },
+  typeBadgeText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
+  modeBtn: { flex: 1, paddingVertical: 8, borderRadius: 6, borderWidth: 1, borderColor: C.border, backgroundColor: C.inputBg, alignItems: 'center' },
   modeBtnActive: { backgroundColor: C.accent, borderColor: C.accent },
-  modeBtnText: { fontSize: 11, fontWeight: '700', color: C.muted },
-  glContainer: { borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: C.borderBright, position: 'relative' },
-  glCanvas: { width: '100%', height: 300 },
+  modeBtnText: { fontSize: 12, fontWeight: '600', color: C.text },
+  glContainer: { borderRadius: 6, overflow: 'hidden', borderWidth: 1, borderColor: C.border, position: 'relative' },
+  glCanvas: { width: '100%', height: 320 },
   glOverlay: { position: 'absolute', bottom: 8, right: 10 },
-  glHint: { color: C.muted, fontSize: 10, letterSpacing: 1 },
+  glHint: { color: C.muted, fontSize: 10, letterSpacing: 0.5 },
   zoomRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  zoomBtn: { flex: 1, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: C.borderBright, alignItems: 'center', backgroundColor: C.surface2 },
-  zoomBtnText: { fontSize: 11, color: C.accent, fontWeight: '600' },
-  seqPickerBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface2 },
+  zoomBtn: { flex: 1, paddingVertical: 9, borderRadius: 6, borderWidth: 1, borderColor: C.borderBright, alignItems: 'center', backgroundColor: C.surface2 },
+  zoomBtnText: { fontSize: 12, color: C.text, fontWeight: '600' },
+  seqPickerBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 6, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface2 },
   seqPickerBtnActive: { backgroundColor: C.accent, borderColor: C.accent },
-  seqPickerText: { fontSize: 12, color: C.muted, fontWeight: '600' },
+  seqPickerText: { fontSize: 12, color: C.text, fontWeight: '600' },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, marginBottom: 4 },
-  toggleBox: { width: 22, height: 22, borderRadius: 5, borderWidth: 2, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+  toggleBox: { width: 20, height: 20, borderRadius: 4, borderWidth: 1.5, borderColor: C.borderBright, alignItems: 'center', justifyContent: 'center' },
   toggleLabel: { flex: 1, fontSize: 12, color: C.text },
   motifSection: { borderTopWidth: 1, borderTopColor: C.border, paddingTop: 12 },
-  hitTag: { borderWidth: 1, borderColor: C.accent + '55', borderRadius: 5, paddingHorizontal: 7, paddingVertical: 3, backgroundColor: C.accentDim },
+  hitTag: { borderWidth: 1, borderColor: C.borderBright, borderRadius: 4, paddingHorizontal: 7, paddingVertical: 3, backgroundColor: C.accentDim },
   hitTagText: { fontSize: 11, color: C.accent, fontFamily: 'monospace' },
   treeLeaf: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
-  treeBar: { height: 12, borderRadius: 3, minWidth: 4 },
+  treeBar: { height: 10, borderRadius: 2, minWidth: 4 },
   treeLeafLabel: { fontSize: 12, color: C.text, fontFamily: 'monospace' },
   treeBranch: { fontSize: 12, color: C.muted, fontFamily: 'monospace', marginBottom: 2 },
-  matCell: { width: 52, height: 36, alignItems: 'center', justifyContent: 'center', borderWidth: 0.5, borderColor: C.border + '44', textAlign: 'center' },
-  fabWrap: { position: 'absolute', bottom: 30, right: 20, alignItems: 'center' },
-  fab: { shadowColor: C.accent, shadowOpacity: 0.6, shadowRadius: 12, shadowOffset: { width: 0, height: 0 }, elevation: 10 },
-  fabBadge: { position: 'absolute', top: -2, right: -2, backgroundColor: C.accent2, borderRadius: 8, paddingHorizontal: 5, paddingVertical: 1 },
-  fabBadgeText: { fontSize: 8, color: C.bg, fontWeight: '900' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
-  chatSheet: { backgroundColor: C.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, borderColor: C.borderBright, maxHeight: '80%' },
-  chatHeader: { flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: C.border },
-  chatTitle: { fontSize: 16, fontWeight: '700', color: C.white },
-  chatSubtitle: { fontSize: 10, color: C.muted, letterSpacing: 1 },
-  chatClose: { padding: 4 },
-  chatMsgs: { maxHeight: 340 },
-  msgRow: { marginBottom: 8 },
+  matCell: { width: 52, height: 36, alignItems: 'center', justifyContent: 'center', borderWidth: 0.5, borderColor: C.border, textAlign: 'center' },
+  fabWrap: { position: 'absolute', bottom: 24, right: 24, alignItems: 'center', zIndex: 900 },
+  fab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: C.navy,
+    borderWidth: 1,
+    borderColor: C.navyBorder,
+    borderRadius: 24,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    shadowColor: '#0b192c',
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 8,
+  },
+  fabGlyph: { fontSize: 14, color: C.accent, fontWeight: '700' },
+  fabLabel: { fontSize: 12, color: C.onNavy, fontWeight: '600', letterSpacing: 0.3 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(11,25,44,0.45)' },
+  chatSheet: {
+    backgroundColor: C.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.borderBright,
+    flexDirection: 'column',
+    overflow: 'hidden',
+    shadowColor: '#0b192c',
+    shadowOpacity: 0.2,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 12,
+  },
+  chatHeader: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1, borderBottomColor: C.border, flexShrink: 0 },
+  chatTitle: { fontSize: 15, fontWeight: '700', color: C.white },
+  chatSubtitle: { fontSize: 10, color: C.muted, letterSpacing: 0.6 },
+  chatClose: { minWidth: 28, minHeight: 28, alignItems: 'center', justifyContent: 'center', padding: 4 },
+  chatMsgs: { flex: 1, minHeight: 0, ...(Platform.OS === 'web' ? { overflowY: 'auto' as any } : {}) },
+  msgRow: { marginBottom: 8, width: '100%', minWidth: 0 },
   msgRowUser: { alignItems: 'flex-end' },
-  msgBubble: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', backgroundColor: C.surface2, borderRadius: 12, padding: 10, maxWidth: '88%', borderWidth: 1, borderColor: C.border },
+  msgBubble: { flexDirection: 'column', alignItems: 'flex-start', backgroundColor: C.surface2, borderRadius: 8, padding: 10, maxWidth: '88%', minWidth: 0, borderWidth: 1, borderColor: C.border },
   msgUser: { backgroundColor: C.accent, borderColor: C.accent },
   msgBot: {},
-  msgText: { fontSize: 13, color: C.text, lineHeight: 19, flexShrink: 1 },
-  chatInputRow: { flexDirection: 'row', alignItems: 'flex-end', padding: 12, gap: 8, borderTopWidth: 1, borderTopColor: C.border },
-  chatInput: { flex: 1, backgroundColor: '#030f1a', borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 10, color: C.white, fontSize: 13, maxHeight: 80 },
-  sendBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: C.accent, justifyContent: 'center', alignItems: 'center' },
-  sendBtnText: { color: C.bg, fontSize: 18, fontWeight: '900' },
+  msgText: {
+    fontSize: 13,
+    color: C.text,
+    lineHeight: 19,
+    flexShrink: 1,
+    maxWidth: '100%',
+    ...(Platform.OS === 'web'
+      ? { overflowWrap: 'anywhere' as any, wordBreak: 'break-word' as any, whiteSpace: 'pre-wrap' as any }
+      : {}),
+  },
+  chatInputRow: { flexDirection: 'row', alignItems: 'flex-end', padding: 12, gap: 8, borderTopWidth: 1, borderTopColor: C.border, flexShrink: 0 },
+  chatInput: { flex: 1, minWidth: 0, backgroundColor: C.inputBg, borderWidth: 1, borderColor: C.border, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 8, color: C.white, fontSize: 13, minHeight: 40, maxHeight: 96 },
+  sendBtn: { width: 38, height: 38, borderRadius: 6, backgroundColor: C.accent, justifyContent: 'center', alignItems: 'center' },
+  sendBtnText: { color: C.onAccent, fontSize: 16, fontWeight: '800' },
   // ─── Dropdown + Advanced button styles ───
   advBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: C.accent,
-    borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: C.accentDim
+    flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: C.navyBorder,
+    borderRadius: 6, paddingHorizontal: 11, paddingVertical: 7, backgroundColor: C.navySurface
   },
-  advBtnTxt: { fontSize: 11, color: C.accent, fontWeight: '700' },
-  advBtnArrow: { fontSize: 9, color: C.accent, marginLeft: 2 },
+  advBtnTxt: { fontSize: 12, color: C.navyText, fontWeight: '600' },
+  advBtnArrow: { fontSize: 9, color: C.muted, marginLeft: 2 },
   dropdown: {
-    position: 'absolute', top: 110, right: 12, left: 12, backgroundColor: C.surface,
-    borderWidth: 1, borderColor: C.borderBright, borderRadius: 14, zIndex: 999,
-    shadowColor: C.accent, shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 4 },
-    elevation: 20, paddingVertical: 8
+    position: 'absolute', top: Platform.OS === 'web' ? 58 : 104, right: 16, width: 280, maxWidth: '90%', maxHeight: '72%' as any, backgroundColor: C.surface,
+    borderWidth: 1, borderColor: C.borderBright, borderRadius: 8, zIndex: 999,
+    elevation: 12, paddingVertical: 6
   },
   dropdownTitle: {
-    fontSize: 9, color: C.muted, fontWeight: '700', letterSpacing: 2,
-    paddingHorizontal: 16, paddingVertical: 8
+    fontSize: 10, color: C.muted, fontWeight: '700', letterSpacing: 1.0,
+    paddingHorizontal: 14, paddingVertical: 8
   },
   dropdownItem: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16,
-    paddingVertical: 14, borderRadius: 8, marginHorizontal: 6
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14,
+    paddingVertical: 11, borderRadius: 6, marginHorizontal: 6
   },
   dropdownItemActive: { backgroundColor: C.accentDim },
-  dropdownIcon: { fontSize: 20 },
-  dropdownLabel: { flex: 1, fontSize: 14, fontWeight: '600', color: C.text },
+  dropdownIcon: { fontSize: 15, color: C.accent },
+  dropdownLabel: { flex: 1, fontSize: 13, fontWeight: '600', color: C.text },
   dropdownClose: {
-    alignItems: 'center', paddingVertical: 10, marginTop: 4,
+    alignItems: 'center', paddingVertical: 9, marginTop: 4,
     borderTopWidth: 1, borderTopColor: C.border
   },
   dropdownCloseTxt: { fontSize: 12, color: C.muted },
   dropdownOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 998 },
-  webviewContainer: { borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: C.borderBright, height: 320 },
-  webview: { flex: 1, backgroundColor: '#020b12' },
-  webviewLoading: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#020b12', alignItems: 'center', justifyContent: 'center' },
+  webviewContainer: { borderRadius: 6, overflow: 'hidden', borderWidth: 1, borderColor: C.border, height: Platform.OS === 'web' ? 460 : 320 },
+  webview: { flex: 1, backgroundColor: C.bg },
+  webviewLoading: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   webviewHint: { alignItems: 'center', paddingVertical: 6 },
-  webviewHintTxt: { color: C.muted, fontSize: 10, letterSpacing: 0.5 },
-  resBadge: { borderWidth: 1, borderColor: C.border, borderRadius: 8, padding: 8, alignItems: 'center', minWidth: 52, backgroundColor: C.surface2 },
+  webviewHintTxt: { color: C.muted, fontSize: 11, letterSpacing: 0.3 },
+  resBadge: { borderWidth: 1, borderColor: C.border, borderRadius: 6, padding: 8, alignItems: 'center', minWidth: 52, backgroundColor: C.surface2 },
   resBadgeTop: { fontSize: 11, fontWeight: '700', color: C.text },
-  resBadgeBot: { fontSize: 9, color: C.muted, marginTop: 2 },
-  infoBox: { backgroundColor: '#030f1a', borderRadius: 10, borderWidth: 1, borderColor: C.border, padding: 12, alignItems: 'center', marginTop: 12 },
-  infoLabel: { fontSize: 9, color: C.muted, letterSpacing: 1.5, marginBottom: 4 },
-  infoValue: { fontSize: 22, fontWeight: '800', color: C.accent },
-  infoSub: { fontSize: 10, color: C.muted, marginTop: 3 },
-  effectCard: { flex: 1, backgroundColor: '#030f1a', borderRadius: 8, borderWidth: 1, borderColor: C.border, padding: 10, alignItems: 'center' },
-  effectValue: { fontSize: 13, fontWeight: '800', color: C.accent },
-  effectLabel: { fontSize: 9, color: C.muted, marginTop: 3, textAlign: 'center' },
-  noticeBox: { backgroundColor: '#1a0a0a', borderRadius: 8, borderWidth: 1, borderColor: '#ff6b6b44', padding: 10, marginTop: 8 },
-  noticeTxt: { fontSize: 10, color: C.warn, lineHeight: 15 },
+  resBadgeBot: { fontSize: 10, color: C.muted, marginTop: 2 },
+  infoBox: { backgroundColor: C.inputBg, borderRadius: 6, borderWidth: 1, borderColor: C.border, padding: 12, alignItems: 'center', marginTop: 12 },
+  infoLabel: { fontSize: 10, color: C.muted, letterSpacing: 0.8, marginBottom: 4 },
+  infoValue: { fontSize: 20, fontWeight: '700', color: C.accent },
+  infoSub: { fontSize: 11, color: C.muted, marginTop: 3 },
+  effectCard: { flex: 1, backgroundColor: C.inputBg, borderRadius: 6, borderWidth: 1, borderColor: C.border, padding: 10, alignItems: 'center' },
+  effectValue: { fontSize: 13, fontWeight: '700', color: C.accent },
+  effectLabel: { fontSize: 10, color: C.muted, marginTop: 3, textAlign: 'center' },
+  noticeBox: { backgroundColor: C.warnDim, borderRadius: 6, borderWidth: 1, borderColor: C.warn, padding: 10, marginTop: 8 },
+  noticeTxt: { fontSize: 11, color: C.warn, lineHeight: 16 },
 });

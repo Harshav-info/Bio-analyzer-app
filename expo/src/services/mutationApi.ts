@@ -108,7 +108,7 @@ export class MutationApiError extends Error {
   }
 }
 
-export const MUTATION_REQUEST_TIMEOUT_MS = 120_000;
+export const MUTATION_REQUEST_TIMEOUT_MS = 240_000;
 
 export function getMutationApiBaseUrl(rawUrl?: string): string {
   const configured = (rawUrl ?? process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');

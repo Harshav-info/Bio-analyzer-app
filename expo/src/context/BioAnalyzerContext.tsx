@@ -42,21 +42,21 @@ export const ALL_TOOL_KEYS: readonly ToolKey[] = [
 ] as const;
 
 export const TOOL_METADATA: Record<ToolKey, ToolDescriptor> = {
-  gc: { key: 'gc', label: 'GC Content', supportsDetailedContext: false },
-  rc: { key: 'rc', label: 'Reverse Complement', supportsDetailedContext: false },
-  trans: { key: 'trans', label: 'Protein Translation', supportsDetailedContext: false },
-  align: { key: 'align', label: 'Sequence Alignment', supportsDetailedContext: false },
-  re: { key: 're', label: 'Restriction Enzymes', supportsDetailedContext: false },
-  orf: { key: 'orf', label: 'ORF Finder', supportsDetailedContext: false },
-  primer: { key: 'primer', label: 'Primer Designer', supportsDetailedContext: false },
-  codon: { key: 'codon', label: 'Codon Usage', supportsDetailedContext: false },
-  mw: { key: 'mw', label: 'Molecular Weight', supportsDetailedContext: false },
+  gc: { key: 'gc', label: 'GC Content', supportsDetailedContext: true },
+  rc: { key: 'rc', label: 'Reverse Complement', supportsDetailedContext: true },
+  trans: { key: 'trans', label: 'Protein Translation', supportsDetailedContext: true },
+  align: { key: 'align', label: 'Sequence Alignment', supportsDetailedContext: true },
+  re: { key: 're', label: 'Restriction Enzymes', supportsDetailedContext: true },
+  orf: { key: 'orf', label: 'ORF Finder', supportsDetailedContext: true },
+  primer: { key: 'primer', label: 'Primer Designer', supportsDetailedContext: true },
+  codon: { key: 'codon', label: 'Codon Usage', supportsDetailedContext: true },
+  mw: { key: 'mw', label: 'Molecular Weight', supportsDetailedContext: true },
   mutant: { key: 'mutant', label: 'Mutant Viewer', supportsDetailedContext: true },
   dock: { key: 'dock', label: 'Molecular Docking', supportsDetailedContext: true },
-  fasta: { key: 'fasta', label: 'FASTA Parser', supportsDetailedContext: false },
-  pdb: { key: 'pdb', label: '3D PDB Viewer', supportsDetailedContext: false },
-  motif: { key: 'motif', label: 'Motif Finder', supportsDetailedContext: false },
-  phylo: { key: 'phylo', label: 'Phylogenetic Tree', supportsDetailedContext: false },
+  fasta: { key: 'fasta', label: 'FASTA Parser', supportsDetailedContext: true },
+  pdb: { key: 'pdb', label: '3D PDB Viewer', supportsDetailedContext: true },
+  motif: { key: 'motif', label: 'Motif Finder', supportsDetailedContext: true },
+  phylo: { key: 'phylo', label: 'Phylogenetic Tree', supportsDetailedContext: true },
 };
 
 export const MAX_CONTEXT_BYTES = 16 * 1024; // 16 KB hard cap
@@ -211,7 +211,7 @@ export interface MutantToolContext {
 
 export interface GenericToolContext {
   kind: 'generic';
-  summary: Record<string, string | number | boolean | null>;
+  summary: Record<string, string | number | boolean | null | string[]>;
   warnings: string[];
   activeError: string | null;
 }
@@ -480,14 +480,15 @@ export function sanitizeMutantContext(raw: MutantToolContext): MutantToolContext
 }
 
 export function sanitizeGenericContext(raw: GenericToolContext): GenericToolContext {
-  const safeSummary: Record<string, string | number | boolean | null> = {};
-  const entries = Object.entries(raw.summary || {}).slice(0, 20);
+  const safeSummary: Record<string, string | number | boolean | null | string[]> = {};
+  const entries = Object.entries(raw.summary || {}).slice(0, 24);
   for (const [k, v] of entries) {
     const cleanKey = sanitizeContextString(k, 40);
     if (!cleanKey) continue;
     if (typeof v === 'number') safeSummary[cleanKey] = safeFiniteNumber(v);
     else if (typeof v === 'boolean' || v === null) safeSummary[cleanKey] = v;
-    else if (typeof v === 'string') safeSummary[cleanKey] = sanitizeContextString(v, 160);
+    else if (typeof v === 'string') safeSummary[cleanKey] = sanitizeContextString(v, 240);
+    else if (Array.isArray(v)) safeSummary[cleanKey] = sanitizeStringArray(v, 10, 120);
   }
   return {
     kind: 'generic',
@@ -562,6 +563,10 @@ function formatSnapshotBrief(snap: BioAnalyzerContextSnapshot): string {
     if (m.structureName) return m.structureName;
     return 'No structure loaded';
   }
+  if (snap.data.kind === 'generic') {
+    const headline = snap.data.summary?.headline;
+    if (typeof headline === 'string' && headline.trim()) return headline.trim();
+  }
   return snap.status;
 }
 
@@ -600,8 +605,8 @@ export function resolveHelixBotContext(
       availability: 'current',
       activeSnapshot,
       preservedSnapshot,
-      headerIndicator: `Context: ${meta.label} · ${formatSnapshotBrief(activeSnapshot)}`,
-      secondaryIndicator: null,
+      headerIndicator: `Context: ${meta.label} · Results available`,
+      secondaryIndicator: formatSnapshotBrief(activeSnapshot),
     };
   }
 
@@ -613,8 +618,8 @@ export function resolveHelixBotContext(
       availability: 'preserved_from_previous_tool',
       activeSnapshot: null,
       preservedSnapshot,
-      headerIndicator: `Context: Previous analysis · ${preservedSnapshot.toolLabel}`,
-      secondaryIndicator: `${meta.label} has no active results yet`,
+      headerIndicator: `Context: Previous analysis (${preservedSnapshot.toolLabel}) · Results available`,
+      secondaryIndicator: formatSnapshotBrief(preservedSnapshot),
     };
   }
 
@@ -625,8 +630,8 @@ export function resolveHelixBotContext(
     availability: 'empty',
     activeSnapshot: null,
     preservedSnapshot: null,
-    headerIndicator: `Context: ${meta.label} · Waiting for analysis`,
-    secondaryIndicator: null,
+    headerIndicator: 'Context: No analysis results available',
+    secondaryIndicator: `Active tool: ${meta.label}`,
   };
 }
 
@@ -645,6 +650,8 @@ interface BioAnalyzerContextValue {
       data: ToolContextPayload;
     }
   ) => void;
+  clearToolContext: (toolKey?: ToolKey) => void;
+  clearAllContext: () => void;
 }
 
 const BioAnalyzerContext = createContext<BioAnalyzerContextValue | null>(null);
@@ -705,6 +712,30 @@ export function BioAnalyzerContextProvider({
     []
   );
 
+  const clearToolContext = useCallback((toolKey?: ToolKey) => {
+    if (!toolKey) {
+      lastFingerprintsRef.current = {};
+      setSnapshotsByTool({});
+      setLastPublishedTool(null);
+      return;
+    }
+    delete lastFingerprintsRef.current[toolKey];
+    setSnapshotsByTool(prev => {
+      const next = { ...prev };
+      delete next[toolKey];
+      setLastPublishedTool(curr => {
+        if (curr !== toolKey) return curr;
+        const remaining = Object.keys(next) as ToolKey[];
+        return remaining.length > 0 ? remaining[remaining.length - 1] : null;
+      });
+      return next;
+    });
+  }, []);
+
+  const clearAllContext = useCallback(() => {
+    clearToolContext();
+  }, [clearToolContext]);
+
   const resolved = useMemo(
     () => resolveHelixBotContext(activeTab, snapshotsByTool, lastPublishedTool),
     [activeTab, snapshotsByTool, lastPublishedTool]
@@ -717,8 +748,10 @@ export function BioAnalyzerContextProvider({
       lastPublishedTool,
       resolved,
       publishToolContext,
+      clearToolContext,
+      clearAllContext,
     }),
-    [activeTab, snapshotsByTool, lastPublishedTool, resolved, publishToolContext]
+    [activeTab, snapshotsByTool, lastPublishedTool, resolved, publishToolContext, clearToolContext, clearAllContext]
   );
 
   return <BioAnalyzerContext.Provider value={value}>{children}</BioAnalyzerContext.Provider>;

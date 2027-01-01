@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>BioAnalyzer Selenium E2E Report</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:#020b12; color:#e2f1f8; margin:0; padding:24px; }
+  h1, h2 { color:#00e5ff; margin-top:24px; }
+  .meta { color:#89a7b8; font-size:13px; margin-bottom:16px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin:16px 0; }
+  .card { background:#061826; border:1px solid #123247; border-radius:10px; padding:14px; }
+  .card .label { font-size:11px; color:#89a7b8; text-transform:uppercase; letter-spacing:1px; }
+  .card .value { font-size:22px; font-weight:700; margin-top:6px; }
+  table { width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }
+  th, td { border:1px solid #123247; padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#082032; color:#00e5ff; position:sticky; top:0; }
+  tr:nth-child(even) { background:#04131f; }
+  a { color:#4fd1ff; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-weight:700; font-size:11px; }
+  .badge-pass { background:#0d3b2e; color:#4ade80; border:1px solid #22c55e; }
+  .badge-partial { background:#3b2e0d; color:#facc15; border:1px solid #eab308; }
+  .badge-fail { background:#3f1018; color:#f87171; border:1px solid #ef4444; }
+  .badge-infra { background:#3b1f0d; color:#fb923c; border:1px solid #f97316; }
+  .badge-blocked { background:#2e163b; color:#c084fc; border:1px solid #a855f7; }
+  .badge-skip { background:#1e293b; color:#94a3b8; border:1px solid #64748b; }
+  .notice { background:#082032; border-left:4px solid #facc15; padding:10px 14px; margin:12px 0; }
+  .zt { background:#3f1018; border-left:4px solid #ef4444; padding:10px 14px; margin:12px 0; }
+</style>
+</head>
+<body>
+  <h1>BioAnalyzer — Selenium E2E Test Report</h1>
+  <div class="meta">
+    Generated: 2026-12-11T17:50:01Z · Mode: live_prod_readonly ·
+    Host: harshav-info.github.io · Python 3.11.18 ·
+    Selenium 4.55.0 · Pytest 9.2.0
+  </div>
+
+  <div class="cards">
+    <div class="card"><div class="label">Gate Verdict</div><div class="value">APPROVED</div></div>
+    <div class="card"><div class="label">Scheduled (N)</div><div class="value">11</div></div>
+    <div class="card"><div class="label">Overall Pass%</div><div class="value">100.0%</div></div>
+    <div class="card"><div class="label">Passed (Full / Partial)</div><div class="value">11 / 0</div></div>
+    <div class="card"><div class="label">Critical Fail%</div><div class="value">0.0% (0/2)</div></div>
+    <div class="card"><div class="label">Flaky (Retry)</div><div class="value">0</div></div>
+    <div class="card"><div class="label">Retries Enabled</div><div class="value">Yes</div></div>
+    <div class="card"><div class="label">Flaky Rate</div><div class="value">0.0%</div></div>
+  </div>
+
+  
+  
+
+  <h2>Inventory Reconciliation</h2>
+  <p class="meta">
+    Inventory Target: 109 ·
+    Scheduled: 11 ·
+    Collected: 11 ·
+    Executed: 11 ·
+    Deselected: 171 ·
+    Missing/Uncollected: 0
+  </p>
+
+  <h2>Test Case Results</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Case ID</th><th>Severity</th><th>Tool / Feature</th><th>Display Status</th>
+        <th>Outcome</th><th>Coverage</th><th>Attempts</th><th>Duration</th><th>Initial Failure</th><th>Failure Reason</th>
+        <th>Documented Limitation</th><th>Evidence</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><code>BA-7G-AUTH-001</code></td><td>High</td><td>Auth &amp; Session</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>1</td><td>1.345s</td><td>—</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-7G-AUTH-002</code></td><td>Medium</td><td>Auth &amp; Session</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>1</td><td>5.042s</td><td>—</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-7G-AUTH-003</code></td><td>Medium</td><td>Auth &amp; Session</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>1</td><td>0.921s</td><td>—</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-7G-AUTH-005</code></td><td>High</td><td>Auth &amp; Session</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>1</td><td>0.772s</td><td>—</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-7G-AUTHZ-001</code></td><td>High</td><td>Auth &amp; Session</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>1</td><td>6.789s</td><td>—</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-AUTH-001</code></td><td>Critical</td><td>Auth &amp; Session</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>1</td><td>11.694s</td><td>—</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-AUTH-004</code></td><td>High</td><td>Auth &amp; Session</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>1</td><td>1.093s</td><td>—</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-AUTH-005</code></td><td>High</td><td>Auth &amp; Session</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>1</td><td>2.311s</td><td>—</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-AUTH-006</code></td><td>Low</td><td>Auth &amp; Session</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>1</td><td>0.754s</td><td>—</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-DEP-003</code></td><td>Critical</td><td>Live URL &amp; Asset Hash Verification</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>1</td><td>0.262s</td><td>—</td><td>—</td><td>—</td><td>—</td></tr><tr><td><code>BA-RESP-006</code></td><td>Low</td><td>Dark Theme Palette</td><td><span class="badge badge-pass">PASS</span></td><td>passed</td><td>full</td><td>1</td><td>0.593s</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Documented Partial-Coverage Limitations</h2>
+  <table>
+    <thead><tr><th>Case ID</th><th>Severity</th><th>Tool / Feature</th><th>Limitation</th></tr></thead>
+    <tbody><tr><td><code>BA-FA-009</code></td><td>High</td><td>FASTA Parser</td><td>FastaTab uses file-picker-only upload (expo-document-picker) with no text paste box; live E2E verifies Advanced navigation, upload CTA, title, and 0 console errors, while 3-record paste and List/Stats parsing are covered offline.</td></tr><tr><td><code>BA-DK-019</code></td><td>High</td><td>Ligand Docking</td><td>Camera Orbit and Drag Ligand controls mount only after backend /api/v1/docking/prepare (forbidden in live_prod_readonly); live E2E verifies pre-prepare controls, Custom Box X=3 5-40 A validation, Heuristic pH warning, Vina disclaimer, and 0 console errors.</td></tr><tr><td><code>BA-SEC-006</code></td><td>Critical</td><td>XSS Escaping (Live Web)</td><td>Substitutes Phylogenetic Tree free-text header input (phylo-label-input) for absent FASTA paste box alongside GC input and HelixBot chat; verifies JS non-execution (window.__xss === None) across all three surfaces.</td></tr></tbody>
+  </table>
+</body>
+</html>

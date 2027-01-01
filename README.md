@@ -1,76 +1,74 @@
-# BioAnalyzer
+﻿# BioAnalyzer
 
-BioAnalyzer provides two application interfaces:
+**BioAnalyzer** is a cross-platform bioinformatics analysis, 3D structural mutation, molecular docking, and AI-assisted research workstation powered by an **Expo / React Native** frontend (`expo/`) and a **FastAPI** structural biology backend.
 
-- **BioAnalyzer (Streamlit):** The original Streamlit application.
-- **BioAnalyzer (Expo):** The newer React Native application with a FastAPI backend.
+- **Primary Application (GitHub Pages):** `https://harshav-info.github.io/Bio-analyzer-app/` (deployed from `expo/` via `.github/workflows/bioanalyzer-pages-e2e.yml`)
+- **Legacy Prototype:** Root `app.py` and `requirements.txt` are temporarily retained as legacy Streamlit files and are no longer the primary deployed UI.
 
-## 1. BioAnalyzer (Streamlit)
+---
 
-To run the original Streamlit application:
+## 1. Primary Application: Expo Frontend (`expo/`)
+
+The primary BioAnalyzer UI includes:
+- Responsive desktop sidebar (`244 px`), `DashboardView` overview, and tablet/mobile layouts
+- **15 Bioinformatics Tools:** GC Content, Reverse Complement, Protein Translation, Sequence Alignment, Restriction Enzymes, ORF Finder, Primer Designer, Codon Usage, Molecular Weight, FASTA Parser, 3D PDB Viewer, Mutant Viewer (OpenMM + PDBFixer), Molecular Docking (AutoDock Vina / Drag-and-Score), Motif Finder, and Phylogenetic Tree
+- **HelixBot:** Context-aware scientific assistant (`src/services/helixbotApi.ts`)
+- **Authentication & Persistence:** Supabase Auth (`AuthGate`) and mutation history persistence
+
+### Local Development (Frontend)
 
 ```bash
-pip install -r requirements.txt
-streamlit run app.py
+cd expo
+cp .env.example .env   # Configure EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY, EXPO_PUBLIC_API_URL
+npm ci
+npm run web            # http://localhost:8081
 ```
 
-## 2. BioAnalyzer (Expo)
+### Production Web Build (GitHub Pages)
 
-The Expo application uses a separate frontend and backend.
+The production web bundle is built with Expo's web exporter using `EXPO_BASE_URL=/Bio-analyzer-app`:
 
-### Backend (WSL)
+```bash
+cd expo
+npm run build:web:gh-pages
+```
 
-Activate the Conda environment:
+**Production Backend Requirement:** Static GitHub Pages hosting serves only the compiled frontend (`expo/dist/`). Live structural mutation, molecular docking, and HelixBot features require a publicly reachable **HTTPS** FastAPI backend configured via the `EXPO_PUBLIC_API_URL` GitHub repository variable (never `localhost` or `127.0.0.1` in production).
+
+---
+
+## 2. Structural & Docking Backend (FastAPI in WSL)
+
+For local development with structural mutation and docking:
 
 ```bash
 conda activate bioanalyzer-rosetta
-```
-
-Start the FastAPI server:
-
-```bash
+cd ~/BioAnalyzer-Backend
 uvicorn api.fastapi_app:app --host 0.0.0.0 --port 8000
 ```
 
-### Frontend
+---
 
-From the Expo project directory, run:
+## 3. Validation & Testing
+
+From `expo/`:
 
 ```bash
-npm install
-npm run web
+npm run typecheck
+npm run validate:config
+npm run security:scan-bundle
+npm run test:frontend
 ```
 
-Open the application at:
+---
 
-```text
-http://localhost:8081
-```
+## 4. Security Reminders
 
-Keep the backend running while using the Expo application.
+- Never commit `.env`, API keys, Supabase service-role keys, or provider secrets.
+- Keep all AI provider keys (`GROQ_API_KEY`) strictly on the FastAPI backend.
 
-## 3. HelixBot (Optional)
+---
 
-HelixBot requires a provider API key configured securely on the backend.
+## 5. Legacy Streamlit Prototype (Temporary)
 
-For the original Streamlit application, create `.streamlit/secrets.toml`:
-
-```toml
-GROQ_API_KEY = "your-key"
-```
-
-Alternatively, set the `GROQ_API_KEY` environment variable.
-
-**Security reminders:**
-- Never commit API keys or secrets to Git.
-- Never place provider API keys in frontend code.
-- Keep Expo application provider credentials on the backend.
-- Add local secrets files to `.gitignore`.
-
-## 4. Important Notes
-
-- The Streamlit and Expo applications have separate dependencies and startup commands.
-- The Streamlit application uses the root `requirements.txt`.
-- The Expo frontend uses `package.json`.
-- The Expo backend uses its own Python environment and dependencies.
-- Do not overwrite or remove the original Streamlit `app.py` when working on the Expo application.
+`app.py` and `requirements.txt` remain temporarily at the repository root for archival reference only (`streamlit run app.py`).
